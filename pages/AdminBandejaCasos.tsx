@@ -397,32 +397,32 @@ const loadAgentes = async () => {
     const paisUsuario = (currentUser as any)?.pais || '';
     const sufijo = showCerrados ? 'finalizados' : 'abiertos';
     const fecha = new Date().toISOString().slice(0, 10);
-    const filename = `admin_bandeja_${sufijo}_${paisUsuario || 'todos'}_${fecha}.csv`;
+    const filename = `admin_bandeja_${sufijo}_${paisUsuario || 'todos'}_${fecha}`;
 
     const columns: ExcelColumn<any>[] = [
-      { header: 'ID Caso', value: c => c.ticketNumber || c.case_id || c.idCaso || c.id || '' },
-      { header: 'Estado', value: c => c.status || c.estado || '' },
-      { header: 'Prioridad', value: c => c.priority || c.prioridad || '' },
-      { header: 'Categoría', value: c => (typeof c.categoria === 'object' ? c.categoria?.categoria : c.categoria) || '' },
-      { header: 'País', value: c => c.pais || '' },
-      { header: 'Cliente', value: c => c.clientName || c.cliente?.CardName || '' },
-      { header: 'ID Cliente', value: c => c.clientId || c.cliente_id || '' },
-      { header: 'Email Cliente', value: c => c.clientEmail || c.email_cliente || c.emailNotificacion || '' },
-      { header: 'Contacto', value: c => c.contacto_principal || '' },
-      { header: 'Teléfono', value: c => c.telefono_cliente || '' },
-      { header: 'Agente', value: c => (typeof c.agenteAsignado === 'object' ? c.agenteAsignado?.nombre : c.agenteAsignado) || '' },
-      { header: 'ID Agente', value: c => (typeof c.agenteAsignado === 'object' ? c.agenteAsignado?.id_agente : c.agenteId) || '' },
-      { header: 'Asunto', value: c => c.subject || c.asunto || '' },
-      { header: 'SLA Comprometido', value: c => c.slaDias != null ? `${c.slaDias} días` : '' },
-      { header: 'SLA Vencido', value: c => c.slaExpired ? 'Sí' : 'No' },
+      { header: 'ID Caso', value: c => c.ticketNumber || c.case_id || c.idCaso || c.id || '', width: 14 },
+      { header: 'Estado', value: c => c.status || c.estado || '', width: 32 },
+      { header: 'Prioridad', value: c => c.priority || c.prioridad || '', width: 12 },
+      { header: 'Categoría', value: c => (typeof c.categoria === 'object' ? c.categoria?.categoria : c.categoria) || '', width: 40 },
+      { header: 'País', value: c => c.pais || '', width: 14 },
+      { header: 'Cliente', value: c => c.clientName || c.cliente?.CardName || '', width: 50 },
+      { header: 'ID Cliente', value: c => c.clientId || c.cliente_id || '', width: 12 },
+      { header: 'Email Cliente', value: c => c.clientEmail || c.email_cliente || c.emailNotificacion || '', width: 30 },
+      { header: 'Contacto', value: c => c.contacto_principal || '', width: 30 },
+      { header: 'Teléfono', value: c => c.telefono_cliente || '', width: 16 },
+      { header: 'Agente', value: c => (typeof c.agenteAsignado === 'object' ? c.agenteAsignado?.nombre : c.agenteAsignado) || '', width: 20 },
+      { header: 'ID Agente', value: c => (typeof c.agenteAsignado === 'object' ? c.agenteAsignado?.id_agente : c.agenteId) || '', width: 16 },
+      { header: 'Asunto', value: c => c.subject || c.asunto || '', width: 30 },
+      { header: 'SLA Comprometido', value: c => c.slaDias != null ? `${c.slaDias} días` : '', width: 18 },
+      { header: 'SLA Vencido', value: c => c.slaExpired ? 'Sí' : 'No', width: 14 },
       { header: 'Etapas Vencidas', value: c => {
         const etapas: string[] = Array.isArray((c as any).etapasVencidas) ? (c as any).etapasVencidas : [];
         return etapas.length > 0 ? etapas.join(' | ') : '—';
-      } },
-      { header: 'Días Restantes', value: c => c.diasRestantes != null ? String(c.diasRestantes) : '' },
-      { header: 'Fecha Creación', value: c => c.fechaCreacionFormateada || c.createdAt || c.fecha_creacion || '' },
-      { header: 'Fecha Límite SLA', value: c => c.fechaFinSla || c.slaDeadline || '' },
-      { header: 'Descripción', value: c => c.description || c.descripcion || '' },
+      }, width: 50 },
+      { header: 'Días Restantes', value: c => c.diasRestantes != null ? String(c.diasRestantes) : '', width: 14 },
+      { header: 'Fecha Creación', value: c => c.fechaCreacionFormateada || c.createdAt || c.fecha_creacion || '', width: 22 },
+      { header: 'Fecha Límite SLA', value: c => c.fechaFinSla || c.slaDeadline || '', width: 24 },
+      { header: 'Descripción', value: c => c.description || c.descripcion || '', width: 60 },
     ];
     exportToExcel(filename, filtered, columns);
   };
