@@ -1,78 +1,39 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { AlertCircle } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { api } from '../services/api';
 
 interface Props {
-  cases: any[];
-  estados?: any[];
+  // Datos del backend (metrics endpoint)
+  count: number;          // casos unicos con breach (totalCasosVencidos)
+  total?: number;         // total de ocurrencias (casosConSlaVencidoBreach)
+  breakdown: Array<{ etapa: string; value: number }>;
+  monthLabel?: string;    // ej. "julio de 2026"
   navigate?: (path: string) => void;
   onCardClick?: () => void;
 }
 
-const isFinalStatus = (status: any): boolean => {
-  if (!status) return false;
-  const s = String(status).toLowerCase().replace(/\s+/g, '');
-  return s === 'cerrado' || s === 'resuelto' || s === 'finalizado';
-};
-
-const isCurrentMonth = (dateStr: string): boolean => {
-  if (!dateStr) return false;
-  const d = new Date(dateStr);
-  const now = new Date();
-  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-};
-
 /**
- * Card "Etapas Vencidas (Mes Actual)"
+ * Card "Etapas Vencidas"
  *
- * Cuenta casos cuya etapa actual está vencida (slaExpired=true) y que
- * ingresaron a esa etapa en el mes en curso.
+ * Muestra los valores calculados por el backend.
+ * - count: casos unicos con breach (de summary.casosConSlaVencidoBreach / total)
+ * - total: total de ocurrencias (suma de etapasVencidas)
+ * - breakdown: array {etapa, value} ordenado por etapa del workflow
  *
- * Siempre muestra la gráfica de barras por etapa (no requiere expandir).
+ * El backend metrics ya calcula todo esto:
+ *   - summary.casosConSlaVencidoBreach
+ *   - summary.casosConSlaVencidoPorEtapa
  */
 const EtapasVencidasCard: React.FC<Props> = ({
-  cases,
-  estados,
+  count,
+  total,
+  breakdown = [],
+  monthLabel,
   navigate,
   onCardClick
 }) => {
   const { theme } = useTheme();
-
-  const { total, breakdown } = useMemo(() => {
-    const isVencida = (c: any) => c?.slaExpired === true;
-
-    // Solo casos: abiertos, etapa vencida, y entrada a la etapa en mes actual
-    // (fecha del último cambio de estado o fecha_creacion)
-    const filtered = (cases || []).filter(c => {
-      if (!c || isFinalStatus(c.status || c.estado)) return false;
-      if (!isVencida(c)) return false;
-      const fechaRef = c.fecha_actualizacion || c.fechaCreacionFormateada || c.createdAt;
-      return isCurrentMonth(fechaRef);
-    });
-
-    const map: Record<string, number> = {};
-    filtered.forEach(c => {
-      const key = c.status || c.estado || 'Sin etapa';
-      map[key] = (map[key] || 0) + 1;
-    });
-
-    const order = estados && estados.length > 0
-      ? estados.map((e: any) => e.nombre)
-      : ['Nueva Solicitud', 'Primer Contacto', 'Diagnóstico', 'Ejecución', 'Control de Calidad', 'Listo - pendiente entrega cliente', 'Finalizado'];
-
-    const breakdownList = order
-      .map(name => ({ name, value: map[name] || 0 }));
-
-    // Agregar estados que esten en map pero no en order (al final)
-    Object.keys(map).forEach(k => {
-      if (!order.includes(k)) {
-        breakdownList.push({ name: k, value: map[k] });
-      }
-    });
-
-    return { total: filtered.length, breakdown: breakdownList };
-  }, [cases, estados]);
 
   const handleClick = () => {
     if (onCardClick) {
@@ -88,10 +49,13 @@ const EtapasVencidasCard: React.FC<Props> = ({
     navigate(`${path}?filter=etapas-vencidas`);
   };
 
+  // Si no hay monthLabel, usar el mes actual
+  const displayMonth = monthLabel || new Date().toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+
   const styles = {
     card: {
       backgroundColor: theme === 'dark' ? '#020617' : '#ffffff',
-      borderColor: theme === 'dark' ? 'rgba(148, 163, 184, 0.2)' : 'rgba(148, 163, 184, 0.2)',
+      borderColor: 'rgba(148, 163, 184, 0.2)',
       color: theme === 'dark' ? '#f1f5f9' : '#0f172a'
     },
     text: {
@@ -101,31 +65,31 @@ const EtapasVencidasCard: React.FC<Props> = ({
     }
   };
 
-  const color = total > 0 ? '#ef4444' : styles.text.tertiary;
-  const colorSecondary = total > 0 ? '#ef4444' : styles.text.secondary;
+  const color = count > 0 ? '#ef4444' : styles.text.tertiary;
+  const colorSecondary = count > 0 ? '#ef4444' : styles.text.secondary;
+  // Para el porcentaje de cada barra, uso el total si existe, sino count
+  const denom = total && total > 0 ? total : (count > 0 ? count : 1);
 
   const cardStyle: React.CSSProperties = {
     ...styles.card,
-    borderColor: total > 0 ? 'rgba(220, 38, 38, 0.3)' : 'rgba(71, 85, 105, 0.3)',
-    backgroundColor: total > 0 ? (theme === 'dark' ? 'rgba(220, 38, 38, 0.05)' : 'rgba(220, 38, 38, 0.03)') : styles.card.backgroundColor,
+    borderColor: count > 0 ? 'rgba(220, 38, 38, 0.3)' : 'rgba(71, 85, 105, 0.3)',
+    backgroundColor: count > 0 ? (theme === 'dark' ? 'rgba(220, 38, 38, 0.05)' : 'rgba(220, 38, 38, 0.03)') : styles.card.backgroundColor,
     cursor: 'pointer',
     height: '100%'
   };
 
-  const monthLabel = new Date().toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
-
   return (
     <div
-      title={`Casos cuya etapa actual excedió su SLA, ingresados en ${monthLabel}.`}
+      title={`Casos con etapas vencidas en ${displayMonth}.`}
       className="p-4 rounded-xl border-2 transition-all duration-200 relative"
       style={cardStyle}
       onClick={handleClick}
       onMouseEnter={(e) => {
-        e.currentTarget.style.borderColor = total > 0 ? 'rgba(220, 38, 38, 0.5)' : 'rgba(71, 85, 105, 0.5)';
+        e.currentTarget.style.borderColor = count > 0 ? 'rgba(220, 38, 38, 0.5)' : 'rgba(71, 85, 105, 0.5)';
         e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.borderColor = total > 0 ? 'rgba(220, 38, 38, 0.3)' : 'rgba(71, 85, 105, 0.3)';
+        e.currentTarget.style.borderColor = count > 0 ? 'rgba(220, 38, 38, 0.3)' : 'rgba(71, 85, 105, 0.3)';
         e.currentTarget.style.boxShadow = '';
       }}
     >
@@ -135,13 +99,13 @@ const EtapasVencidasCard: React.FC<Props> = ({
       <div className="flex items-start justify-between mb-2 pr-8">
         <div className="flex-1">
           <p className="text-4xl font-black leading-none mb-1.5" style={{ color: colorSecondary }}>
-            {total}
+            {count}
           </p>
           <p className="text-xs font-bold uppercase tracking-wide" style={{ color: styles.text.secondary }}>
             Etapas Vencidas
           </p>
-          <p className="text-[10px] mt-1 capitalize" style={{ color: total > 0 ? '#ef4444' : styles.text.tertiary }}>
-            {monthLabel} · {total > 0 ? 'SLA de etapa excedido' : 'En tiempo'}
+          <p className="text-[10px] mt-1 capitalize" style={{ color: count > 0 ? '#ef4444' : styles.text.tertiary }}>
+            {displayMonth} · {count > 0 ? 'SLA de etapa excedido' : 'En tiempo'}
           </p>
         </div>
       </div>
@@ -149,17 +113,17 @@ const EtapasVencidasCard: React.FC<Props> = ({
       {breakdown.length > 0 ? (
         <div className="mt-3 pt-3 border-t space-y-1.5" style={{ borderColor: 'rgba(71, 85, 105, 0.2)' }}>
           {breakdown.map((b, idx) => {
-            const pct = total > 0 ? Math.round((b.value / total) * 100) : 0;
+            const pct = Math.round((b.value / denom) * 100);
             const hasVencidos = b.value > 0;
             return (
-              <div key={`${idx}-${b.name}`} className="space-y-0.5">
+              <div key={`${idx}-${b.etapa}`} className="space-y-0.5">
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className="text-[11px] font-medium truncate"
                     style={{ color: hasVencidos ? styles.text.primary : styles.text.tertiary }}
-                    title={b.name}
+                    title={b.etapa}
                   >
-                    {b.name}
+                    {b.etapa}
                   </span>
                   <span
                     className="text-[11px] font-bold tabular-nums flex-shrink-0"
@@ -185,7 +149,7 @@ const EtapasVencidasCard: React.FC<Props> = ({
         </div>
       ) : (
         <p className="text-[11px] italic mt-3 pt-3 border-t" style={{ borderColor: 'rgba(71, 85, 105, 0.2)', color: styles.text.tertiary }}>
-          Sin etapas configuradas
+          Sin etapas con incumplimiento
         </p>
       )}
     </div>

@@ -24,6 +24,7 @@ const AdminBandejaCasos: React.FC = () => {
   const [prioridadFilter, setPrioridadFilter] = useState<string>('all'); // all, Critica, Alta, Media
   const [fechaFilter, setFechaFilter] = useState<string>('all'); // all, hoy, semana, mes
   const [paisFilter, setPaisFilter] = useState<string>('all'); // all, Guatemala, ElSalvador - solo para ADMIN_GLOBAL
+  const [showCerrados, setShowCerrados] = useState<boolean>(false); // menu 'Casos Cerrados'
   const [clientes, setClientes] = useState<ClienteListado[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [agentes, setAgentes] = useState<Agente[]>([]);
@@ -135,22 +136,45 @@ setAgentes(allAgentesData);
     return () => window.removeEventListener('sac-case-updated', handler);
   }, []);
 
-  // Leer ?filter= de la URL al montar (deep-link desde cards de dashboard)
+  // Recargar casos cuando cambia showCerrados (menu 'Casos Cerrados')
+  useEffect(() => {
+    loadCasosRef.current();
+  }, [showCerrados]);
+
+  // Sincronizar URL con showCerrados para que el Layout muestre el titulo correcto
+  // y el menu marque solo "Casos Cerrados" como activo (no ambos a la vez).
+  useEffect(() => {
+    if (showCerrados && location.search !== '?filter=cerrados') {
+      navigate('/app/admin/casos?filter=cerrados', { replace: true });
+    } else if (!showCerrados && location.search === '?filter=cerrados') {
+      navigate('/app/admin/casos', { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showCerrados]);
+
+  // Leer ?filter= de la URL al montar y cuando cambia (deep-link desde cards o menu).
+  // Importante: este efecto debe correr tambien cuando el usuario navega entre
+  // Bandeja y Casos Cerrados, porque el componente NO se re-monta.
   useEffect(() => {
     const f = searchParams.get('filter');
-    if (!f) return;
     if (f === 'etapas-vencidas' || f === 'vencidos') {
       setSlaFilter('vencido');
     } else if (f === 'sin-asignar') {
       setAgenteFilter('sin-asignar');
-    } else if (f.startsWith('estado:')) {
+    } else if (f === 'cerrados') {
+      setShowCerrados(true);
+      setSlaFilter('all');
+    } else if (f && f.startsWith('estado:')) {
       const estadoNombre = f.substring('estado:'.length);
       setStatusFilter(estadoNombre);
+    } else {
+      setShowCerrados(false);
     }
-    // Limpiar el query param para no persistir el filtro en refresh
-    setSearchParams({}, { replace: true });
+    // No limpiamos el query string: el URL debe reflejar el filtro activo
+    // para que el Layout muestre el titulo correcto y el menu marque solo
+    // el item activo correspondiente.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [location.search]);
 
   // Enriquecer casos con clientes y categorías - SOLO UNA VEZ
   useEffect(() => {
@@ -374,9 +398,17 @@ const loadAgentes = async () => {
       const client = (c.clientName || (c.cliente as any)?.CardName || '').toLowerCase();
       const subject = (c.subject || '').toLowerCase();
       const agent = (c.agentName || c.agenteAsignado?.nombre || '').toLowerCase();
-      
+
       return id.includes(term) || client.includes(term) || subject.includes(term) || agent.includes(term);
     });
+
+    // Filtro Casos Cerrados: solo estados finales (Cerrado/Resuelto/Finalizado)
+    if (showCerrados) {
+      result = result.filter(c => {
+        const estado = (c.status || (c as any).estado || '').toLowerCase().trim();
+        return ['cerrado', 'resuelto', 'finalizado'].includes(estado);
+      });
+    }
 
     // Filtro por estado
     if (statusFilter !== 'all') {
@@ -944,9 +976,8 @@ const loadAgentes = async () => {
                 }}>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '110px', minWidth: '110px'}}>ID Caso</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '280px', minWidth: '280px'}}>Cliente</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Empresa</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Asunto</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Categoría</th>
+                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Empresa</th>
+                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Categoría</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Prioridad</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Estado</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Agente</th>
@@ -1024,13 +1055,8 @@ const loadAgentes = async () => {
                           );
                         })()}
                       </td>
-                      <td className="px-4 py-3">
-                        <span className="text-xs font-medium max-w-[200px] truncate block" style={{color: styles.text.primary}}>
-                          {caso.subject}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="inline-flex items-center gap-1.5">
+                       <td className="px-4 py-3">
+                         <div className="inline-flex items-center gap-1.5">
                           {(() => {
                             const catStyle = getCategoriaBadgeStyle();
                             return (

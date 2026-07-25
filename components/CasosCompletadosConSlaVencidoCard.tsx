@@ -1,74 +1,31 @@
-import React, { useMemo, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { api } from '../services/api';
 
 interface Props {
-  cases: any[];
+  count: number;
+  total: number;
   navigate?: (path: string) => void;
 }
 
 /**
  * Card "Casos con SLA Vencidos"
  *
- * Cuenta TODOS los casos que tienen una o mas etapas vencidas (no importa
- * el estado actual):
- *   1) Casos actualmente vencidos (slaExpired=true), incluyendo los que
- *      aun no se han cerrado.
- *   2) Casos ya cerrados (Cerrado/Resuelto/Finalizado) cuyo historial
- *      contiene algun detalle con 'vencido'/'venci' (heuristica hasta
- *      que el backend exponga slaEverBreached).
+ * Muestra los valores calculados por el backend:
+ *   - count: casos con breach (sumando 1 por etapa breach en cerrados con etapasVencidas)
+ *   - total: total de etapas con SLA real (cerrados sin breach + cerrados con breach + abiertos)
+ *
+ * Ya no calcula localmente: consume del response del backend
+ * (summary.casosConSlaVencidoBreach / summary.casosConSlaVencidoTotal).
  */
 const CasosCompletadosConSlaVencidoCard: React.FC<Props> = ({
-  cases,
+  count,
+  total,
   navigate
 }) => {
   const { theme } = useTheme();
   const [expanded, setExpanded] = useState(false);
-
-  const isFinalStatus = (status: any): boolean => {
-    if (!status) return false;
-    const s = String(status).toLowerCase().replace(/\s+/g, '');
-    return s === 'cerrado' || s === 'resuelto' || s === 'finalizado';
-  };
-
-  const isClosed = (c: any) => isFinalStatus(c.status || c.estado);
-  const hasBreach = (c: any) => {
-    if (c.slaExpired === true || c.slaExpired === 'true' || c.slaExpired === 1) return true;
-    if (Array.isArray(c.etapasVencidas) && c.etapasVencidas.length > 0) return true;
-    return false;
-  };
-
-  const { count, total, examples } = useMemo(() => {
-    const SIN_CAT = 1;
-    let total = 0;
-    let count = 0;
-    const examples: any[] = [];
-
-    for (const c of cases || []) {
-      if (!c) continue;
-      if (!c.categoria_id || c.categoria_id === SIN_CAT) continue;
-
-      const breach = hasBreach(c);
-
-      if (!isClosed(c)) {
-        // Caso abierto: cuenta 1 en la etapa actual
-        total += 1;
-        if (breach) count += 1;
-      } else if (Array.isArray(c.etapasVencidas) && c.etapasVencidas.length > 0) {
-        // Caso cerrado con breach: cuenta 1 por cada etapa donde se vencio
-        for (const _ of c.etapasVencidas) {
-          total += 1;
-          count += 1; // todos con breach
-        }
-      } else {
-        // Caso cerrado sin breach: cuenta 1 (en tiempo)
-        total += 1;
-      }
-    }
-
-    return { count, total, examples };
-  }, [cases]);
 
   const handleClick = () => {
     if (!navigate) return;
@@ -103,7 +60,7 @@ const CasosCompletadosConSlaVencidoCard: React.FC<Props> = ({
 
   return (
     <div
-      title="Casos con una o mas etapas vencidas (actualmente vencidos + cerrados con breach previo)"
+      title={`Casos con breach: ${count} de ${total} (del backend)`}
       className="pt-2 px-2 pb-1 rounded border flex flex-col items-center"
       style={cardStyle}
       onClick={handleClick}
@@ -120,32 +77,9 @@ const CasosCompletadosConSlaVencidoCard: React.FC<Props> = ({
       <p className="text-2xl font-bold text-center w-full m-0 flex-1 flex items-center justify-center" style={{ color: count > 0 ? '#f59e0b' : styles.text.primary }}>
         {count}
       </p>
-      <p className="text-[10px] text-center w-full opacity-70 m-0" style={{ color: count > 0 ? '#f59e0b' : styles.text.tertiary }}>
-        Por etapa
+      <p className="text-[9px] text-center w-full opacity-70 m-0" style={{ color: count > 0 ? '#f59e0b' : styles.text.tertiary }}>
+        {count} / {total} por etapa
       </p>
-
-      {expanded && examples.length > 0 && (
-        <div className="mt-2 pt-2 border-t space-y-1 w-full" style={{ borderColor: 'rgba(71, 85, 105, 0.2)' }}>
-          {examples.map((c, idx) => (
-            <div key={c.id || c.case_id || idx} className="text-[11px] truncate" style={{ color: styles.text.tertiary }}>
-              <span className="font-medium" style={{ color: styles.text.primary }}>{c.case_id || c.ticketNumber || c.id}:</span>{' '}
-              {(c.detalle || c.descripcion || c.subject || '').substring(0, 50)}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {examples.length > 0 && (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }}
-          className="mt-1 text-[10px] font-semibold uppercase tracking-wide hover:opacity-80"
-          style={{ color: styles.text.tertiary }}
-        >
-          {expanded ? <ChevronUp className="w-3 h-3 inline" /> : <ChevronDown className="w-3 h-3 inline" />}
-          {expanded ? ' Ocultar' : ' Ver'} ejemplos
-        </button>
-      )}
     </div>
   );
 };

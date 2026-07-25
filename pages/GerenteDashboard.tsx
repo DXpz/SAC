@@ -855,8 +855,12 @@ const GerenteDashboard: React.FC = () => {
           navigate={navigate}
         />
         <EtapasVencidasCard
-          cases={casos}
-          estados={estados}
+          count={metricsSummary.casosConSlaVencidoBreach ?? 0}
+          total={metricsSummary.casosConSlaVencidoBreach}
+          breakdown={Object.entries(metricsSummary.casosConSlaVencidoPorEtapa || {}).map(([etapa, value]) => ({
+            etapa,
+            value: typeof value === 'number' ? value : 0
+          }))}
           navigate={navigate}
         />
         <KPICard

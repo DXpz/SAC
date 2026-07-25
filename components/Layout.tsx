@@ -158,6 +158,12 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         roles: ['SUPERVISOR'] as Role[]
     },
     {
+        name: 'Casos Cerrados',
+        path: '/app/casos?filter=cerrados',
+        icon: Ticket,
+        roles: ['SUPERVISOR', 'ADMINISTRADOR'] as Role[]
+    },
+    {
         name: 'Gestión de Agentes',
         path: '/app/agentes',
         icon: Users,
@@ -188,6 +194,12 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         roles: ['ADMIN', 'ADMINISTRADOR', 'ADMIN_GLOBAL'] as Role[]
     },
     {
+        name: 'Casos Cerrados',
+        path: '/app/admin/casos?filter=cerrados',
+        icon: Ticket,
+        roles: ['ADMIN_GLOBAL'] as Role[]
+    },
+    {
         name: 'Administración de Usuarios',
         path: '/app/admin/usuarios',
         icon: Users,
@@ -202,9 +214,14 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   ];
 
   const getPageTitle = () => {
-    const currentItem = navItems.find(item => item.path === location.pathname);
+    const currentItem = navItems.find(item => item.path === currentFullPath);
     
-    // Si es la bandeja de casos (/app/casos), mostrar "Bandeja de [nombre de usuario]" para cualquier usuario
+    // Si es 'Casos Cerrados' (path con query string), usar el nombre del item
+    if (location.pathname === '/app/casos' && location.search === '?filter=cerrados') {
+      return currentItem ? currentItem.name : 'Casos Cerrados';
+    }
+
+    // Si es la bandeja de casos (/app/casos) sin query, mostrar "Bandeja de [nombre de usuario]" para cualquier usuario
     if (location.pathname === '/app/casos' && user?.name) {
       return `Bandeja de ${user.name}`;
     }
@@ -247,7 +264,17 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   };
 
   const filteredNavItems = navItems.filter(item => item.roles.includes(user?.role as Role));
-  const isActive = (path: string) => location.pathname === path;
+  // Compara path con query string para soportar rutas como '/app/casos?filter=cerrados'
+  const currentFullPath = location.pathname + location.search;
+  const isActive = (path: string) => {
+    if (path.includes('?')) {
+      // El item define un query string especifico: comparar exacto
+      return currentFullPath === path;
+    }
+    // El item no define query string: solo marcar activo si pathname coincide
+    // Y el query actual esta vacio (asi Bandeja Global y Casos Cerrados son exclusivos).
+    return location.pathname === path && location.search === '';
+  };
 
   // Estilos dinámicos basados en el tema
   const styles = {

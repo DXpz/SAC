@@ -521,10 +521,10 @@ export const api = {
     }
   },
 
-  async getCases(forceRefresh = false, includeClosed: boolean = false, options?: { fechaInicio?: string; fechaFin?: string; pais?: string }): Promise<Case[]> {
+  async getCases(forceRefresh = false, includeClosed: boolean = false, options?: { fechaInicio?: string; fechaFin?: string; pais?: string; agentId?: string }): Promise<Case[]> {
     // El cache key debe incluir los filtros de fecha y país, porque sino
     // cambiar de mes/año devuelve los casos del filtro anterior (mismo cache key).
-    const filtrosKey = `${options?.pais || 'all'}_${options?.fechaInicio || ''}_${options?.fechaFin || ''}`;
+    const filtrosKey = `${options?.pais || 'all'}_${options?.fechaInicio || ''}_${options?.fechaFin || ''}_${options?.agentId || 'todos'}`;
     const cacheKey = `cases_${includeClosed ? 'all' : 'open'}_${filtrosKey}`;
     if (forceRefresh) {
       delete cache[cacheKey];
@@ -541,7 +541,7 @@ export const api = {
     });
   },
 
-  async getCriticalCases(options?: { fechaInicio?: string; fechaFin?: string; pais?: string }): Promise<Case[]> {
+  async getCriticalCases(options?: { fechaInicio?: string; fechaFin?: string; pais?: string; agentId?: string }): Promise<Case[]> {
     const user = this.getUser();
     let paisValue: string | null = null;
 
@@ -565,7 +565,8 @@ export const api = {
     const paisParam = paisValue ? `&pais=${paisValue}` : '';
     const fechaInicioParam = options?.fechaInicio ? `&fechaInicio=${encodeURIComponent(options.fechaInicio)}` : '';
     const fechaFinParam = options?.fechaFin ? `&fechaFin=${encodeURIComponent(options.fechaFin)}` : '';
-    const response = await fetch(`${API_CONFIG.WEBHOOK_CASOS_URL}/critical?_=${cacheBuster}${paisParam}${fechaInicioParam}${fechaFinParam}`, {
+    const agentIdParam = options?.agentId && options.agentId !== 'todos' ? `&agentId=${encodeURIComponent(options.agentId)}` : '';
+    const response = await fetch(`${API_CONFIG.WEBHOOK_CASOS_URL}/critical?_=${cacheBuster}${paisParam}${fechaInicioParam}${fechaFinParam}${agentIdParam}`, {
       method: 'GET',
       headers: { ...getAuthHeaders(), 'Cache-Control': 'no-cache' }
     });

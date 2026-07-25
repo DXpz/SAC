@@ -21,19 +21,12 @@ export const getStoredFilters = (): StoredFilters => {
 export const ensureDefaultFilters = (): StoredFilters => {
   const current = getStoredFilters();
 
-  // Migracion one-time: si los filtros guardados son del año actual
-  // (default anterior del sistema), limpiarlos a vacíos para que la
-  // Bandeja muestre TODOS los casos. Esto es seguro porque al inicio
-  // de cualquier sesión el usuario quiere ver todo, no filtrado por
-  // el default obsoleto.
-  const currentYear = new Date().getFullYear();
-  if (current.yearFilter === String(currentYear) && current.mesFilter) {
-    const migrated = { ...current, mesFilter: '', yearFilter: '' };
-    localStorage.setItem(FILTERS_KEY, JSON.stringify(migrated));
-    return migrated;
-  }
-
+  // Si el usuario YA selecciono filtros explicitos, respetarlos.
+  // No migrar automaticamente: la seleccion explicita del usuario siempre gana.
   if (current.mesFilter || current.yearFilter) return current;
+
+  // Si no hay filtros guardados, inicializar con defaults vacios
+  // (sin filtro de mes/anio) para que la Bandeja muestre TODOS los casos.
   const defaults: StoredFilters = {
     paisFilter: current.paisFilter || 'all',
     mesFilter: '',   // '' = todos los meses (sin filtro)

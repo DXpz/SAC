@@ -197,7 +197,7 @@ const SupervisorPanel: React.FC = () => {
       const dateFilters = getDateFiltros(storedFilters);
       // SUPERVISOR está锁定 a su país; ignorar filtro global de país del localStorage
       const paisFiltro = supervisorCountry;
-      const filtrosConPais = { ...dateFilters, pais: paisFiltro };
+      const filtrosConPais = { ...dateFilters, pais: paisFiltro, agentId: agentFilter };
       const [casosData, criticalCasesData, metricsData, agentesData, clientesList, estadosList] = await Promise.all([
         // forceRefresh=true para evitar cache obsoleto que no incluye casos recien creados
         api.getCases(true, true, filtrosConPais),
@@ -359,111 +359,8 @@ const SupervisorPanel: React.FC = () => {
   // Total global de SLA = suma de SLAs por etapa del workflow.
   // Un caso se considera 'vencido global' si supera este total desde su creacion,
   // o si tiene slaExpired, o si tiene etapasVencidas persistido.
-  const totalSlaDias = getTotalSlaDias();
-
-  const casosVencidosTotal = useMemo(() => {
-    return casos.filter(c => {
-      const status = c.status || '';
-      const isClosed = ['Cerrado', 'Resuelto', 'Finalizado', CaseStatus.RESUELTO, CaseStatus.CERRADO].includes(status);
-
-      // Si esta cerrado y SÍ se completo dentro de los 6 dias, NO cuenta
-      // como vencido global (aunque tenga breach en alguna etapa).
-      if (isClosed) {
-        const fechaCierre = new Date((c as any).fecha_fin_resolucion || (c as any).fecha_actualizacion || (c as any).updatedAt);
-        const fechaCreacion = new Date((c as any).fecha_creacion || (c as any).createdAt);
-        if (fechaCierre >= fechaCreacion) {
-          const diasAbierto = Math.floor((fechaCierre.getTime() - fechaCreacion.getTime()) / (1000 * 60 * 60 * 24));
-          // Si se cerro en menos de 6 dias calendario, NO es vencido global
-          if (diasAbierto <= 6) return false;
-        }
-      }
-
-      // 1) Esta actualmente vencido (caso abierto)
-      if ((c as any).slaExpired === true) return true;
-      // 2) Cerrado pero tardo mas de 6 dias (caso legacy sin slaExpired)
-      if (Array.isArray((c as any).etapasVencidas) && (c as any).etapasVencidas.length > 0) return true;
-      // 3) Fallback: diasAbierto > total SLA global
-      if (isClosed) return false;
-      const diasAbierto = (c as any).diasAbierto || 0;
-      return diasAbierto > totalSlaDias;
-    }).length;
-  }, [casos]);
-
-  const casosEnRiesgo = useMemo(() => {
-    return casosAbiertos.filter(c => {
-      const catId = (c as any).categoria_id || (c as any).categoria?.id || (c as any).categoria?.idCategoria;
-      const tieneCategoriaReal = catId && String(catId) !== '1';
-      if (!tieneCategoriaReal) return false;
-      return !(c as any).slaExpired && ((c as any).diasRestantes != null && (c as any).diasRestantes <= 1);
-    });
-  }, [casosAbiertos]);
-
-  const casosDentroSLA = useMemo(() => {
-    return casosAbiertos.filter(c => {
-      const catId = (c as any).categoria_id || (c as any).categoria?.id || (c as any).categoria?.idCategoria;
-      const tieneCategoriaReal = catId && String(catId) !== '1';
-      if (!tieneCategoriaReal) return false;
-      return !(c as any).slaExpired;
-    });
-  }, [casosAbiertos]);
-
-  // Cumplimiento SLA global: cerrados Y abiertos
-  // Un caso esta "en tiempo" si:
-  // - Abierto: !slaExpired
-  // - Cerrado: !etapasVencidas (no se vencio en ninguna etapa)
-  const casosEnTiempoGlobal = useMemo(() => {
-    return casos.filter(c => {
-      const catId = (c as any).categoria_id || (c as any).categoria?.id || (c as any).categoria?.idCategoria;
-      const tieneCategoriaReal = catId && String(catId) !== '1';
-      if (!tieneCategoriaReal) return false;
-      const status = c.status || c.estado || '';
-      const isClosed = ['Cerrado', 'Resuelto', 'Finalizado', 'cerrado', 'resuelto', 'finalizado'].includes(status);
-      if (isClosed) {
-        // Cerrado: en tiempo si no tiene etapasVencidas
-        if (Array.isArray((c as any).etapasVencidas) && (c as any).etapasVencidas.length > 0) return false;
-        return true;
-      } else {
-        // Abierto: en tiempo si !slaExpired
-        return (c as any).slaExpired !== true;
-      }
-    });
-  }, [casos]);
-
-  // Cumplimiento SLA por etapa: cerrados y abiertos, contando por etapa
-  // - Abiertos: 1 en etapa actual
-  // - Cerrados con breach: 1 por cada etapa con breach (etapasVencidas)
-  // - Cerrados sin breach: 1 (en tiempo)
-  const casosEnTiempoPorEtapa = useMemo(() => {
-    const SIN_CAT = 1;
-    let total = 0;
-    let enTiempo = 0;
-    for (const c of casos || []) {
-      if (!c) continue;
-      if (!c.categoria_id || c.categoria_id === SIN_CAT) continue;
-
-      const status = c.status || c.estado || '';
-      const isClosed = ['Cerrado', 'Resuelto', 'Finalizado', 'cerrado', 'resuelto', 'finalizado'].includes(status);
-      const breach = (c as any).slaExpired === true
-        || (Array.isArray((c as any).etapasVencidas) && (c as any).etapasVencidas.length > 0);
-
-      if (!isClosed) {
-        // Abierto: cuenta 1 en etapa actual
-        total += 1;
-        if (!breach) enTiempo += 1;
-      } else if (Array.isArray((c as any).etapasVencidas) && (c as any).etapasVencidas.length > 0) {
-        // Cerrado con breach: 1 por cada etapa con breach
-        for (const _ of (c as any).etapasVencidas) {
-          total += 1;
-          // no en tiempo
-        }
-      } else {
-        // Cerrado sin breach: 1 (en tiempo)
-        total += 1;
-        enTiempo += 1;
-      }
-    }
-    return { enTiempo, total };
-  }, [casos]);
+  // (totalSlaDias ahora viene del backend: metricsSummary.slaTotalDias)
+  // (casosVencidosTotal ahora viene del backend: metricsSummary.casosVencidosTotal)
 
   const metricsSummary = dashboardMetrics?.summary || {};
   const metricsKpis = dashboardMetrics?.kpis || {};
@@ -472,20 +369,25 @@ const SupervisorPanel: React.FC = () => {
   // Para métricas: casos abiertos = casosFiltrados sin cerrados
   const casosAbiertosFiltrados = casosAbiertos;
 
-  // Total de casos (cerrados Y abiertos) con SLA real
-  // (denominador del Cumplimiento SLA Global)
-  const totalCasosConSla = useMemo(() => {
-    return casos.filter(c => {
-      const catId = (c as any).categoria_id || (c as any).categoria?.id || (c as any).categoria?.idCategoria;
-      return catId && String(catId) !== '1';
-    }).length;
-  }, [casos]);
+  // Total global de SLA (7 dias: Nueva Solicitud 1 + Primer Contacto 1 + Diagnostico 1 + Ejecucion 2 + Control Calidad 1 + Listo 1)
+  // Viene del backend como metricsSummary.slaTotalDias
+  const totalSlaDias = metricsSummary.slaTotalDias ?? 7;
 
-  // Cumplimiento SLA global = casos en tiempo / casos totales (abiertos + cerrados)
-  // Cuenta TODOS los casos con SLA real, no solo los abiertos.
-  const slaPromedio = totalCasosConSla > 0
-    ? Math.round((casosEnTiempoGlobal.length / totalCasosConSla) * 100)
-    : null;
+  // Métricas SLA (todas vienen del backend ahora)
+  const casosEnRiesgoCount = metricsSummary.casosEnRiesgo ?? 0;
+  const casosDentroSLACount = metricsSummary.casosDentroSLA ?? 0;
+
+  // SLA Global: casos en tiempo (cerrados sin breach + abiertos sin vencer) / total con SLA
+  // Backend retorna slaComplianceGlobal (cerrados + abiertos)
+  const slaPromedio = metricsKpis.slaComplianceGlobal ?? null;
+  const totalCasosConSla = metricsSummary.totalCasosConSla ?? casos.length;
+  const casosEnTiempoGlobalCount = metricsSummary.casosEnTiempoGlobal ?? 0;
+
+  // SLA por etapa: cerrados y abiertos, contando por etapa
+  // Backend retorna slaPorEtapaCompliance
+  const slaPorEtapaCompliance = metricsKpis.slaPorEtapaCompliance ?? null;
+  const slaPorEtapaEnTiempo = metricsKpis.slaPorEtapa?.enTiempo ?? 0;
+  const slaPorEtapaTotal = metricsKpis.slaPorEtapa?.total ?? 0;
 
   // Estados del webhook (mismo patron que AdminPanel)
   const [estados, setEstados] = useState<Array<{ id: string; name: string; order: number; isFinal: boolean }>>([]);
@@ -493,8 +395,37 @@ const SupervisorPanel: React.FC = () => {
   // Memorizar valores de longitud para evitar recálculos durante hover
   const casosAbiertosCount = metricsSummary.casosAbiertos ?? casosAbiertosFiltrados.length;
   const casosVencidosCount = metricsSummary.casosVencidos ?? casosVencidos.length;
-  const casosCriticosCount = metricsSummary.casosCriticos ?? casosCriticos.length;
+  // Card "Casos Críticos" usa el conteo LOCAL (slaExpired || diasRestantes <= 1)
+  // para que coincida con la lista de abajo (incluye En riesgo + Vencidos).
+  const casosCriticosCount = casosCriticos.length;
   const casosTotalesCount = metricsSummary.totalCasos ?? casos.length;
+
+  // SLA Vencidos (Global) - del backend (regla de 7 días hábiles)
+  const casosVencidosTotal = metricsSummary.casosVencidosTotal ?? 0;
+
+  // Casos con SLA Vencidos (Por etapa) - del backend
+  const casosConSlaVencidoBreach = metricsSummary.casosConSlaVencidoBreach ?? 0;
+  const casosConSlaVencidoTotal = metricsSummary.casosConSlaVencidoTotal ?? 0;
+  const casosConSlaVencidoPorEtapa = metricsSummary.casosConSlaVencidoPorEtapa ?? {};
+
+  // Pipeline Etapas Vencidas (mes) - del backend
+  const etapasVencidasPorMes = metricsSummary.casosConSlaVencidoPorEtapa
+    ?? dashboardMetrics?.charts?.etapasVencidasPorMes ?? {};
+
+  // Label dinamico del Pipeline segun el filtro seleccionado
+  const pipelineMonthLabel = (() => {
+    const mf = (typeof window !== 'undefined' && localStorage.getItem('sac_filters'))
+      ? JSON.parse(localStorage.getItem('sac_filters') || '{}')
+      : {};
+    const mes = mf.mesFilter;
+    const anio = mf.yearFilter;
+    if (!mes && !anio) return 'Todos los meses';
+    if (!mes && anio) return `${anio}`;
+    const meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const mesNum = parseInt(String(mes), 10);
+    if (anio && meses[mesNum]) return `${meses[mesNum]} de ${anio}`;
+    return meses[mesNum] || String(mes);
+  })();
 
   const agentesActivos = metricsSummary.agentesActivos ?? agentes.filter(a => a.estado?.toUpperCase() === 'ACTIVO').length;
   const totalAgentes = metricsSummary.totalAgentes ?? agentes.length;
@@ -870,7 +801,7 @@ const SupervisorPanel: React.FC = () => {
           </div>
         </Tooltip>
 
-         <Tooltip id="casos-vencidos-total" content={`casosVencidosTotal = (slaExpired=true OR etapasVencidas.length>0 OR diasAbierto>${totalSlaDias}) - cerrados<=${totalSlaDias}d. | Actual: ${casosVencidosTotal}`}>
+         <Tooltip id="casos-vencidos-total" content={`casosVencidosTotal = (slaExpired=true OR (cerrado && diasHabiles>7)). | Actual: ${casosVencidosTotal} (total SLA: ${totalSlaDias}d)`}>
             <div className="h-full">
               <CasosVencidosCard
                 count={casosVencidosTotal}
@@ -881,14 +812,15 @@ const SupervisorPanel: React.FC = () => {
            </div>
          </Tooltip>
 
-         <Tooltip id="completados-sla-vencido" content={`por etapa: abiertos en etapa + cerrados con breach (1/etapa) + cerrados sin breach. | Actual: ver card.`}>
-           <div className="h-full">
-             <CasosCompletadosConSlaVencidoCard
-               cases={casos}
-               navigate={navigate}
-             />
-           </div>
-         </Tooltip>
+          <Tooltip id="completados-sla-vencido" content={`por etapa: breach=${casosConSlaVencidoBreach}/${casosConSlaVencidoTotal} (del backend). | abiertos en etapa + cerrados con breach (1/etapa) + cerrados sin breach.`}>
+            <div className="h-full">
+              <CasosCompletadosConSlaVencidoCard
+                count={casosConSlaVencidoBreach}
+                total={casosConSlaVencidoTotal}
+                navigate={navigate}
+              />
+            </div>
+          </Tooltip>
 
          <Tooltip id="casos-criticos" content="Casos que requieren atención inmediata">
           <div 
@@ -921,7 +853,7 @@ const SupervisorPanel: React.FC = () => {
           </div>
         </Tooltip>
 
-          <Tooltip id="sla-promedio" content={`slaPromedio = round(${casosEnTiempoGlobal.length} / ${totalCasosConSla} * 100) = ${slaPromedio ?? 'N/A'}%. | Cerrados y abiertos con SLA real.`}>
+          <Tooltip id="sla-promedio" content={`slaPromedio = slaComplianceGlobal (del backend) = ${slaPromedio ?? 'N/A'}%. | Cerrados y abiertos con SLA real. | ${casosEnTiempoGlobalCount} en tiempo / ${totalCasosConSla} totales.`}>
            <div
              className="pt-2 px-2 pb-1 rounded border cursor-pointer transition-colors relative overflow-hidden h-full flex flex-col"
              style={{
@@ -952,16 +884,16 @@ const SupervisorPanel: React.FC = () => {
               <p className="text-[8px] text-center w-full opacity-70 m-0 leading-tight" style={{color: styles.text.tertiary}}>
                 {slaPromedio === null
                   ? 'Sin datos'
-                  : `${casosEnTiempoGlobal.length} / ${totalCasosConSla} Casos con SLA global en tiempo / Casos totales`}
+                  : `${casosEnTiempoGlobalCount} / ${totalCasosConSla} Casos con SLA global en tiempo / Casos totales`}
               </p>
            </div>
          </Tooltip>
 
-          <Tooltip id="sla-por-etapa" content={`pct = round(${casosEnTiempoPorEtapa.enTiempo} / ${casosEnTiempoPorEtapa.total} * 100) = ${casosEnTiempoPorEtapa.total > 0 ? Math.round((casosEnTiempoPorEtapa.enTiempo / casosEnTiempoPorEtapa.total) * 100) : 'N/A'}%. | Cerrados y abiertos (cuenta por etapa).`}>
+          <Tooltip id="sla-por-etapa" content={`pct = slaPorEtapaCompliance (del backend) = ${slaPorEtapaCompliance ?? 'N/A'}%. | ${slaPorEtapaEnTiempo}/${slaPorEtapaTotal} en tiempo por etapa (cerrados y abiertos).`}>
             <div className="h-full">
               <MedicionSlaPorEtapaCard
-                enTiempo={casosEnTiempoPorEtapa.enTiempo}
-                total={casosEnTiempoPorEtapa.total}
+                enTiempo={slaPorEtapaEnTiempo}
+                total={slaPorEtapaTotal}
                 navigate={navigate}
               />
           </div>
@@ -979,11 +911,11 @@ const SupervisorPanel: React.FC = () => {
           theme={theme}
         />
 
-        {/* Etapas Vencidas del mes actual: usa TODOS los casos (incluyendo cerrados)
-            porque el pipeline agrupa por etapasVencidas persistido, que puede
-            incluir etapas de casos ya finalizados. */}
+        {/* Etapas Vencidas: consume del backend charts.etapasVencidasPorMes */}
         <EtapasVencidasPipeline
-          cases={casos}
+          counts={etapasVencidasPorMes}
+          total={Object.values(etapasVencidasPorMes).reduce((a, b) => a + b, 0)}
+          monthLabel={pipelineMonthLabel}
           estados={estados}
           navigate={navigate}
         />

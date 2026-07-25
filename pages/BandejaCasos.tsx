@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import { sapService } from '../services/sapService';
 import { getUserCountry } from '../services/caseService';
@@ -19,6 +19,8 @@ const BandejaCasos: React.FC = () => {
   const [categoriaFilter, setCategoriaFilter] = useState<string>('all');
   const [agenteFilter, setAgenteFilter] = useState<string>('all');
   const [slaFilter, setSlaFilter] = useState<string>('all'); // all, vencido, en-riesgo, dentro-sla
+  const [etapaFilter, setEtapaFilter] = useState<string>(''); // etapa clickeada en Pipeline
+  const [showCerrados, setShowCerrados] = useState<boolean>(false); // menu "Casos Cerrados"
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -41,21 +43,30 @@ const BandejaCasos: React.FC = () => {
   const isSupervisor = currentUser?.role === 'SUPERVISOR';
 
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Leer ?filter= de la URL al montar (deep-link desde cards de dashboard)
+  // Leer ?filter= de la URL al montar y cuando cambia (deep-link desde cards o menu).
+  // Importante: este efecto debe correr tambien cuando el usuario navega entre
+  // Bandeja Global y Casos Cerrados, porque el componente NO se re-monta.
   useEffect(() => {
     const f = searchParams.get('filter');
-    if (!f) return;
+    const etapa = searchParams.get('etapa');
+    if (etapa) setEtapaFilter(etapa);
     if (f === 'etapas-vencidas' || f === 'vencidos') {
-      setSlaFilter('vencido');
-    } else if (f.startsWith('estado:')) {
+      setSlaFilter('vencido-etapa');
+    } else if (f === 'cerrados') {
+      setShowCerrados(true);
+      setSlaFilter('all');
+    } else if (f && f.startsWith('estado:')) {
       const estadoNombre = f.substring('estado:'.length);
       setStatusFilter(estadoNombre);
+    } else {
+      // Sin filter ni etapa: Bandeja Global (showCerrados=false).
+      setShowCerrados(false);
     }
-    setSearchParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [location.search]);
 
   // Función para normalizar el estado del caso
   const normalizeStatus = (status: string | CaseStatus | undefined): CaseStatus => {
@@ -471,11 +482,20 @@ const loadCasos = async () => {
     const filtro = getDateFiltros(getStoredFilters());
     const paisFiltro = getPaisFromFilters();
     const data = await api.getCases(false, true, { ...filtro, pais: paisFiltro });
-    // Excluir Finalizados: la bandeja global no debe mostrar casos ya finalizados
-    const casosFiltrados = (data || []).filter((c: any) => {
-      const estado = (c.status || c.estado || '').toLowerCase().trim();
-      return estado !== 'finalizado';
-    });
+    let casosFiltrados = data || [];
+    if (showCerrados) {
+      // Menu 'Casos Cerrados': mostrar SOLO los casos en estado final (Cerrado/Resuelto/Finalizado).
+      casosFiltrados = casosFiltrados.filter((c: any) => {
+        const estado = (c.status || c.estado || '').toLowerCase().trim();
+        return ['cerrado', 'resuelto', 'finalizado'].includes(estado);
+      });
+    } else {
+      // Bandeja Global normal: excluir solo Finalizado (mantener Cerrado/Resuelto visibles)
+      casosFiltrados = casosFiltrados.filter((c: any) => {
+        const estado = (c.status || c.estado || '').toLowerCase().trim();
+        return estado !== 'finalizado';
+      });
+    }
     setCasos(casosFiltrados);
     const updateTime = new Date();
     setLastUpdate(updateTime);
@@ -561,19 +581,53 @@ const filteredCasos = useMemo(() => {
     if (slaFilter !== 'all') {
       result = result.filter(c => {
         const slaExpired = (c as any).slaExpired === true;
+        const etapasVencidas: string[] = Array.isArray((c as any).etapasVencidas) ? (c as any).etapasVencidas : [];
         const diasRestantes = (c as any).diasRestantes ?? 0;
         const catId = (c as any).categoria_id || (c as any).categoria?.id || (c as any).categoria?.idCategoria;
         const tieneCategoriaReal = catId && String(catId) !== '1';
         if (!tieneCategoriaReal) return false;
-        if (slaFilter === 'vencido') return slaExpired;
+        if (slaFilter === 'vencido-global') return slaExpired;
+        if (slaFilter === 'vencido-etapa') return etapasVencidas.length > 0;
         if (slaFilter === 'en-riesgo') return !slaExpired && diasRestantes != null && diasRestantes <= 1;
         if (slaFilter === 'dentro-sla') return !slaExpired && diasRestantes != null && diasRestantes > 0;
         return true;
       });
     }
 
+    // Filtro por etapa clickeada en Pipeline: muestra TODOS los casos con
+    // breach en esa etapa (abiertos Y cerrados).
+    if (etapaFilter) {
+      result = result.filter(c => {
+        const etapas = (c as any).etapasVencidas;
+        if (!Array.isArray(etapas) || etapas.length === 0) return false;
+        // Match exacto O normalizado (sin tildes, sin " - pendiente...")
+        const norm = (s: string) => String(s || '')
+          .toLowerCase()
+          .replace(/[áéíóú]/g, m => ({á:'a',é:'e',í:'i',ó:'o',ú:'u'}[m] || m))
+          .replace(/\s*-\s*.*$/, '')
+          .trim();
+        return etapas.some((e: string) => norm(e) === norm(etapaFilter));
+      });
+    }
+
     return result;
-  }, [casos, clientes, categorias, searchTerm, statusFilter, categoriaFilter, agenteFilter, slaFilter, userCountry, isEstadoFinal]);
+  }, [casos, clientes, categorias, searchTerm, statusFilter, categoriaFilter, agenteFilter, slaFilter, etapaFilter, userCountry, isEstadoFinal]);
+
+  // Recargar casos cuando cambia showCerrados (menu 'Casos Cerrados')
+  useEffect(() => {
+    loadCasosRef.current();
+  }, [showCerrados]);
+
+  // Sincronizar URL con showCerrados para que el Layout muestre el titulo correcto
+  // y el menu marque solo "Casos Cerrados" como activo (no ambos a la vez).
+  useEffect(() => {
+    if (showCerrados && location.search !== '?filter=cerrados') {
+      navigate('/app/casos?filter=cerrados', { replace: true });
+    } else if (!showCerrados && location.search === '?filter=cerrados') {
+      navigate('/app/casos', { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showCerrados]);
 
   // Paginación
   const totalPages = Math.ceil(filteredCasos.length / PAGE_SIZE);
@@ -863,7 +917,7 @@ const filteredCasos = useMemo(() => {
             <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-colors z-10" style={{color: slaFilter === 'all' ? '#64748b' : '#107ab4'}} />
             <select
               value={slaFilter}
-              onChange={(e) => setSlaFilter(e.target.value)}
+              onChange={(e) => { setSlaFilter(e.target.value); setEtapaFilter(''); }}
               className="pl-10 pr-10 py-2.5 border rounded-xl focus:outline-none transition-all text-xs font-semibold appearance-none cursor-pointer"
               style={{
                 backgroundColor: slaFilter === 'all'
@@ -879,7 +933,8 @@ const filteredCasos = useMemo(() => {
               }}
             >
               <option value="all">SLA: Todos</option>
-              <option value="vencido">SLA: Vencidos</option>
+              <option value="vencido-global">SLA: Vencido Global</option>
+              <option value="vencido-etapa">SLA: Vencido Por Etapa</option>
               <option value="en-riesgo">SLA: En riesgo</option>
               <option value="dentro-sla">SLA: En tiempo</option>
             </select>
@@ -992,6 +1047,7 @@ const filteredCasos = useMemo(() => {
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Empresa</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Categoría</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Estado</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '220px', minWidth: '220px'}}>SLA Vencido</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '110px', minWidth: '110px'}}>Fecha</th>
                   <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Acción</th>
                 </tr>
@@ -1151,6 +1207,49 @@ const filteredCasos = useMemo(() => {
                           >
                             {rawStatus}
                           </span>
+                        );
+                      })()}
+                    </td>
+                    <td className="px-4 py-3" style={{width: '220px', minWidth: '220px'}}>
+                      {(() => {
+                        const slaExpired = (caso as any).slaExpired === true;
+                        const etapas: string[] = Array.isArray((caso as any).etapasVencidas) ? (caso as any).etapasVencidas : [];
+                        if (!slaExpired && etapas.length === 0) {
+                          return (
+                            <span className="text-xs font-medium" style={{color: styles.text.tertiary, opacity: 0.6}}>
+                              —
+                            </span>
+                          );
+                        }
+                        return (
+                          <div className="flex flex-col gap-1 items-start">
+                            {slaExpired && (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md border"
+                                style={{
+                                  backgroundColor: theme === 'dark' ? 'rgba(239, 68, 68, 0.15)' : '#fee2e2',
+                                  color: theme === 'dark' ? '#fca5a5' : '#b91c1c',
+                                  borderColor: theme === 'dark' ? 'rgba(239, 68, 68, 0.3)' : '#fecaca'
+                                }}
+                              >
+                                Global
+                              </span>
+                            )}
+                            {etapas.map((etapa: string, i: number) => (
+                              <span
+                                key={i}
+                                title={`Etapa con breach de SLA: ${etapa}`}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded-md border"
+                                style={{
+                                  backgroundColor: theme === 'dark' ? 'rgba(251, 146, 60, 0.12)' : '#ffedd5',
+                                  color: theme === 'dark' ? '#fdba74' : '#c2410c',
+                                  borderColor: theme === 'dark' ? 'rgba(251, 146, 60, 0.3)' : '#fed7aa'
+                                }}
+                              >
+                                Etapa: {etapa}
+                              </span>
+                            ))}
+                          </div>
                         );
                       })()}
                     </td>

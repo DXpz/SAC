@@ -5,12 +5,13 @@ import { sapService } from '../services/sapService';
 import { getUserCountry } from '../services/caseService';
 import StagePipeline from '../components/StagePipeline';
 import EtapasVencidasCard from '../components/EtapasVencidasCard';
+import EtapasVencidasPipeline from '../components/EtapasVencidasPipeline';
 import CasosVencidosCard from '../components/CasosVencidosCard';
 import { setStageSlaMap } from '../utils/slaUtils';
 import { getStoredFilters, getDateFiltros, getPaisFromFilters } from '../services/filterService';
 import { Caso, CaseStatus, Agente, Cliente, Categoria, KPI } from '../types';
 import { useTheme } from '../contexts/ThemeContext';
-import { 
+import {
   Users,
   Building2,
   FolderOpen,
@@ -18,10 +19,12 @@ import {
   BarChart3,
   UserCheck,
   AlertTriangle,
+  AlertCircle,
   Clock,
   Target,
   Activity,
   TrendingUp,
+  TrendingDown,
   CheckCircle2,
   XCircle
 } from 'lucide-react';
@@ -178,9 +181,29 @@ const AdminPanel: React.FC = () => {
   // Métricas adicionales desde los endpoints (con validaciones y normalización)
   const casosSeguros = Array.isArray(allCasos) ? allCasos : [];
   const metricsSummary = dashboardMetrics?.summary || {};
+  const metricsKpis = dashboardMetrics?.kpis || {};
   const metricsCharts = dashboardMetrics?.charts || {};
   const metricsAgents = dashboardMetrics?.agents || {};
   const totalCasos = metricsSummary.totalCasos ?? casosSeguros.length;
+
+  // Etapas Vencidas: pipeline de barras (consume del backend metricsSummary.casosConSlaVencidoPorEtapa)
+  const etapasVencidasPorMes = metricsSummary.casosConSlaVencidoPorEtapa ?? {};
+  const etapasVencidasTotal = Object.values(etapasVencidasPorMes).reduce((a, b) => a + b, 0);
+
+  // Label dinamico del Pipeline segun el filtro seleccionado
+  const pipelineMonthLabel = (() => {
+    const stored = getStoredFilters();
+    const mes = stored.mesFilter;
+    const anio = stored.yearFilter;
+    if (!mes) return 'Todos los meses';
+    const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const mesNum = parseInt(mes, 10);
+    if (mesNum >= 1 && mesNum <= 12) {
+      return `${monthNames[mesNum - 1]} de ${anio || new Date().getFullYear()}`;
+    }
+    return 'Todos los meses';
+  })();
   
   // Función helper para obtener el estado del caso desde la lista de estados del webhook
   const getEstadoFromWebhook = (casoStatus: string) => {
@@ -1126,10 +1149,10 @@ const AdminPanel: React.FC = () => {
 
   return (
     <div className="space-y-6" style={styles.container}>
-      {/* Métricas Generales del Sistema */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total de Casos */}
-        <div 
+      {/* === Cards Operativas Principales (como Supervisor) === */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        {/* Casos Abiertos */}
+        <div
           className="p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden"
           style={{
             ...styles.card,
@@ -1141,7 +1164,49 @@ const AdminPanel: React.FC = () => {
           }}
           onClick={() => navigate('/app/admin/casos')}
           onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
+            e.currentTarget.style.borderColor = 'rgba(59, 130, 246, 0.5)';
+            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
+            e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
+            e.currentTarget.style.boxShadow = '';
+            e.currentTarget.style.transform = 'scale(1) translateY(0)';
+          }}
+        >
+          <div className="absolute top-3 right-3">
+            <Clock className="w-6 h-6" style={{color: '#3b82f6'}} />
+          </div>
+          <div className="flex items-start justify-between mb-2 pr-8">
+            <div className="flex-1">
+              <p className="text-4xl font-black leading-none mb-1.5" style={{color: '#3b82f6'}}>
+                <AnimatedNumber value={casosAbiertos} />
+              </p>
+              <div className="flex items-center gap-1.5">
+                <Clock className="w-4 h-4 flex-shrink-0" style={{color: '#3b82f6'}} />
+                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Casos Abiertos</p>
+              </div>
+              <p className="text-[10px] mt-1" style={{color: styles.text.tertiary}}>
+                Activos
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Casos Totales */}
+        <div
+          className="p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden"
+          style={{
+            ...styles.card,
+            borderColor: 'rgba(71, 85, 105, 0.3)',
+            backgroundColor: styles.card.backgroundColor,
+            animation: 'fadeInSlide 0.3s ease-out 0.1s both',
+            transform: 'scale(1)',
+            transition: 'all 0.2s ease-in-out'
+          }}
+          onClick={() => navigate('/app/admin/casos')}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(59, 130, 246, 0.5)';
             e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
             e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
           }}
@@ -1161,171 +1226,118 @@ const AdminPanel: React.FC = () => {
               </p>
               <div className="flex items-center gap-1.5">
                 <Ticket className="w-4 h-4 flex-shrink-0" style={{color: '#3b82f6'}} />
-                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Total Casos</p>
+                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Casos Totales</p>
               </div>
               <p className="text-[10px] mt-1" style={{color: styles.text.tertiary}}>
-                {casosAbiertos} abiertos • {casosCerrados} cerrados • {casosCriticos} críticos
+                Todos los casos
               </p>
             </div>
           </div>
         </div>
 
-        {/* Total de Usuarios */}
-        <div 
+        {/* Casos Vencidos (Global) */}
+        <div
           className="p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden"
           style={{
             ...styles.card,
-            borderColor: 'rgba(71, 85, 105, 0.3)',
-            backgroundColor: styles.card.backgroundColor,
-            animation: 'fadeInSlide 0.3s ease-out 0.1s both',
-            transform: 'scale(1)',
-            transition: 'all 0.2s ease-in-out'
-          }}
-          onClick={() => navigate('/app/admin/usuarios')}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
-            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
-            e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
-            e.currentTarget.style.boxShadow = '';
-            e.currentTarget.style.transform = 'scale(1) translateY(0)';
-          }}
-        >
-          <div className="absolute top-3 right-3">
-            <Users className="w-6 h-6" style={{color: '#8b5cf6'}} />
-          </div>
-          <div className="flex items-start justify-between mb-2 pr-8">
-            <div className="flex-1">
-              <p className="text-4xl font-black leading-none mb-1.5" style={{color: '#8b5cf6'}}>
-                <AnimatedNumber value={totalUsuarios} />
-              </p>
-              <div className="flex items-center gap-1.5">
-                <Users className="w-4 h-4 flex-shrink-0" style={{color: '#8b5cf6'}} />
-                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Total Usuarios</p>
-              </div>
-              <p className="text-[10px] mt-1" style={{color: styles.text.tertiary}}>
-                {usuariosPorRol.agente} agentes • {usuariosPorRol.supervisor} supervisores{usuariosPorRol.admin > 0 ? ` • ${usuariosPorRol.admin} admin` : ''}{usuariosPorRol.gerente > 0 ? ` • ${usuariosPorRol.gerente} gerentes` : ''}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Total de Agentes */}
-        <div 
-          className="p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden"
-          style={{
-            ...styles.card,
-            borderColor: 'rgba(71, 85, 105, 0.3)',
-            backgroundColor: styles.card.backgroundColor,
+            borderColor: casosVencidosTotal > 0 ? 'rgba(239, 68, 68, 0.3)' : 'rgba(71, 85, 105, 0.3)',
+            backgroundColor: casosVencidosTotal > 0 ? (theme === 'dark' ? 'rgba(239, 68, 68, 0.05)' : 'rgba(239, 68, 68, 0.03)') : styles.card.backgroundColor,
             animation: 'fadeInSlide 0.3s ease-out 0.15s both',
             transform: 'scale(1)',
             transition: 'all 0.2s ease-in-out'
           }}
-          onClick={() => navigate('/app/agentes')}
+          onClick={() => navigate('/app/admin/casos')}
           onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
+            e.currentTarget.style.borderColor = casosVencidosTotal > 0 ? 'rgba(239, 68, 68, 0.5)' : 'rgba(71, 85, 105, 0.5)';
             e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
             e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
+            e.currentTarget.style.borderColor = casosVencidosTotal > 0 ? 'rgba(239, 68, 68, 0.3)' : 'rgba(71, 85, 105, 0.3)';
             e.currentTarget.style.boxShadow = '';
             e.currentTarget.style.transform = 'scale(1) translateY(0)';
           }}
         >
           <div className="absolute top-3 right-3">
-            <UserCheck className="w-6 h-6" style={{color: '#22c55e'}} />
+            <AlertCircle className="w-6 h-6" style={{color: casosVencidosTotal > 0 ? '#ef4444' : styles.text.tertiary}} />
           </div>
           <div className="flex items-start justify-between mb-2 pr-8">
             <div className="flex-1">
-              <p className="text-4xl font-black leading-none mb-1.5" style={{color: '#22c55e'}}>
-                <AnimatedNumber value={totalAgentes} />
+              <p className="text-4xl font-black leading-none mb-1.5" style={{color: casosVencidosTotal > 0 ? '#ef4444' : styles.text.secondary}}>
+                <AnimatedNumber value={casosVencidosTotal} />
               </p>
               <div className="flex items-center gap-1.5">
-                <UserCheck className="w-4 h-4 flex-shrink-0" style={{color: '#22c55e'}} />
-                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Total Agentes</p>
+                <AlertCircle className="w-4 h-4 flex-shrink-0" style={{color: casosVencidosTotal > 0 ? '#ef4444' : styles.text.secondary}} />
+                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Casos Vencidos</p>
               </div>
-              <p className="text-[10px] mt-1" style={{color: styles.text.tertiary}}>
-                {agentesActivos} activos • {agentesInactivos} inactivos
+              <p className="text-[10px] mt-1" style={{color: casosVencidosTotal > 0 ? '#ef4444' : styles.text.tertiary}}>
+                Global
               </p>
             </div>
           </div>
         </div>
 
-        {/* Total de Clientes */}
-        <div 
+        {/* Casos con SLA Vencidos (Por Etapa) */}
+        <div
           className="p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden"
           style={{
             ...styles.card,
-            borderColor: 'rgba(71, 85, 105, 0.3)',
-            backgroundColor: styles.card.backgroundColor,
+            borderColor: (metricsSummary.casosConSlaVencidoBreach ?? 0) > 0 ? 'rgba(249, 115, 22, 0.3)' : 'rgba(71, 85, 105, 0.3)',
+            backgroundColor: (metricsSummary.casosConSlaVencidoBreach ?? 0) > 0 ? (theme === 'dark' ? 'rgba(249, 115, 22, 0.05)' : 'rgba(249, 115, 22, 0.03)') : styles.card.backgroundColor,
             animation: 'fadeInSlide 0.3s ease-out 0.2s both',
             transform: 'scale(1)',
             transition: 'all 0.2s ease-in-out'
           }}
           onClick={() => navigate('/app/admin/casos')}
           onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
+            e.currentTarget.style.borderColor = (metricsSummary.casosConSlaVencidoBreach ?? 0) > 0 ? 'rgba(249, 115, 22, 0.5)' : 'rgba(71, 85, 105, 0.5)';
             e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
             e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
+            e.currentTarget.style.borderColor = (metricsSummary.casosConSlaVencidoBreach ?? 0) > 0 ? 'rgba(249, 115, 22, 0.3)' : 'rgba(71, 85, 105, 0.3)';
             e.currentTarget.style.boxShadow = '';
             e.currentTarget.style.transform = 'scale(1) translateY(0)';
           }}
         >
           <div className="absolute top-3 right-3">
-            <Building2 className="w-6 h-6" style={{color: '#a855f7'}} />
+            <AlertTriangle className="w-6 h-6" style={{color: (metricsSummary.casosConSlaVencidoBreach ?? 0) > 0 ? '#f97316' : styles.text.tertiary}} />
           </div>
           <div className="flex items-start justify-between mb-2 pr-8">
             <div className="flex-1">
-              <p className="text-4xl font-black leading-none mb-1.5" style={{color: '#a855f7'}}>
-                <AnimatedNumber value={totalClientes} />
+              <p className="text-4xl font-black leading-none mb-1.5" style={{color: (metricsSummary.casosConSlaVencidoBreach ?? 0) > 0 ? '#f97316' : styles.text.secondary}}>
+                <AnimatedNumber value={metricsSummary.casosConSlaVencidoBreach ?? 0} />
               </p>
               <div className="flex items-center gap-1.5">
-                <Building2 className="w-4 h-4 flex-shrink-0" style={{color: '#a855f7'}} />
-                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Total Clientes</p>
+                <AlertTriangle className="w-4 h-4 flex-shrink-0" style={{color: (metricsSummary.casosConSlaVencidoBreach ?? 0) > 0 ? '#f97316' : styles.text.secondary}} />
+                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Casos con SLA Vencidos</p>
               </div>
-              <p className="text-[10px] mt-1" style={{color: styles.text.tertiary}}>
-                {clientesActivos} activos
+              <p className="text-[10px] mt-1" style={{color: (metricsSummary.casosConSlaVencidoBreach ?? 0) > 0 ? '#f97316' : styles.text.tertiary}}>
+                {metricsSummary.casosConSlaVencidoBreach ?? 0} / {metricsSummary.casosConSlaVencidoTotal ?? 0} por etapa
               </p>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Pipeline por Etapa */}
-      <StagePipeline
-        casos={casosSeguros as any}
-        estados={estados}
-        onStageClick={(estadoNombre) => navigate('/app/admin/casos', { state: { estadoFilter: estadoNombre } })}
-        theme={theme}
-      />
-
-      {/* Métricas de Casos Críticos y Vencidos */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {/* Casos Críticos */}
-        <div 
+        <div
           className="p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden"
           style={{
             ...styles.card,
-            borderColor: 'rgba(71, 85, 105, 0.3)',
-            backgroundColor: styles.card.backgroundColor,
+            borderColor: casosCriticos > 0 ? 'rgba(248, 113, 113, 0.3)' : 'rgba(71, 85, 105, 0.3)',
+            backgroundColor: casosCriticos > 0 ? (theme === 'dark' ? 'rgba(248, 113, 113, 0.05)' : 'rgba(248, 113, 113, 0.03)') : styles.card.backgroundColor,
             animation: 'fadeInSlide 0.3s ease-out 0.25s both',
             transform: 'scale(1)',
             transition: 'all 0.2s ease-in-out'
           }}
           onClick={() => navigate('/app/admin/casos')}
           onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
+            e.currentTarget.style.borderColor = casosCriticos > 0 ? 'rgba(248, 113, 113, 0.5)' : 'rgba(71, 85, 105, 0.5)';
             e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
             e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
+            e.currentTarget.style.borderColor = casosCriticos > 0 ? 'rgba(248, 113, 113, 0.3)' : 'rgba(71, 85, 105, 0.3)';
             e.currentTarget.style.boxShadow = '';
             e.currentTarget.style.transform = 'scale(1) translateY(0)';
           }}
@@ -1348,70 +1360,59 @@ const AdminPanel: React.FC = () => {
             </div>
           </div>
         </div>
-
-        {/* Casos Vencidos */}
-        <CasosVencidosCard
-          count={casosVencidosTotal}
-          navigate={navigate}
-          delay="0.25s"
-        />
-
-        {/* Etapas Vencidas */}
-        <div style={{ animation: 'fadeInSlide 0.3s ease-out 0.3s both' }}>
-          <EtapasVencidasCard
-            cases={casosSeguros}
-            estados={estados}
-            navigate={navigate}
-          />
-        </div>
       </div>
 
-      {/* Casos En Riesgo */}
-      <div 
-        className="p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden"
-        style={{
-          ...styles.card,
-          borderColor: casosEnRiesgo > 0 ? 'rgba(249, 115, 22, 0.3)' : 'rgba(71, 85, 105, 0.3)',
-          backgroundColor: casosEnRiesgo > 0 ? (theme === 'dark' ? 'rgba(249, 115, 22, 0.05)' : 'rgba(249, 115, 22, 0.03)') : styles.card.backgroundColor,
-          animation: 'fadeInSlide 0.3s ease-out 0.25s both',
-          transform: 'scale(1)',
-          transition: 'all 0.2s ease-in-out'
-        }}
-        onClick={() => navigate('/app/admin/casos')}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.borderColor = casosEnRiesgo > 0 ? 'rgba(249, 115, 22, 0.5)' : 'rgba(71, 85, 105, 0.5)';
-          e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
-          e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.borderColor = casosEnRiesgo > 0 ? 'rgba(249, 115, 22, 0.3)' : 'rgba(71, 85, 105, 0.3)';
-          e.currentTarget.style.boxShadow = '';
-          e.currentTarget.style.transform = 'scale(1) translateY(0)';
-        }}
-      >
-        <div className="absolute top-3 right-3">
-          <AlertTriangle className="w-6 h-6" style={{color: casosEnRiesgo > 0 ? '#f97316' : styles.text.tertiary}} />
-        </div>
-        <div className="flex items-start justify-between mb-2 pr-8">
-          <div className="flex-1">
-            <p className="text-4xl font-black leading-none mb-1.5" style={{color: casosEnRiesgo > 0 ? '#f97316' : styles.text.secondary}}>
-              <AnimatedNumber value={casosEnRiesgo} />
-            </p>
-            <div className="flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 flex-shrink-0" style={{color: casosEnRiesgo > 0 ? '#f97316' : styles.text.secondary}} />
-              <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Casos En Riesgo</p>
+      {/* === Cards de Cumplimiento SLA (como Supervisor) === */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Cumplimiento SLA Global */}
+        <div
+          className="p-4 rounded-xl border-2 transition-all duration-200 relative overflow-hidden"
+          style={{
+            ...styles.card,
+            borderColor: 'rgba(71, 85, 105, 0.3)',
+            backgroundColor: styles.card.backgroundColor,
+            animation: 'fadeInSlide 0.3s ease-out 0.3s both',
+            transform: 'scale(1)',
+            transition: 'all 0.2s ease-in-out'
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
+            e.currentTarget.style.transform = 'scale(1.01) translateY(-2px)';
+            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
+            e.currentTarget.style.transform = 'scale(1) translateY(0)';
+            e.currentTarget.style.boxShadow = '';
+          }}
+        >
+          <div className="absolute top-3 right-3">
+            <BarChart3 className="w-6 h-6" style={{
+              color: (metricsKpis.slaComplianceGlobal ?? 0) >= 80 ? '#22c55e' : (metricsKpis.slaComplianceGlobal ?? 0) >= 60 ? '#f59e0b' : styles.text.tertiary
+            }} />
+          </div>
+          <div className="flex items-start justify-between mb-2 pr-8">
+            <div className="flex-1">
+              <p className="text-4xl font-black leading-none mb-1.5" style={{
+                color: (metricsKpis.slaComplianceGlobal ?? 0) >= 80 ? '#22c55e' : (metricsKpis.slaComplianceGlobal ?? 0) >= 60 ? '#f59e0b' : styles.text.secondary
+              }}>
+                {metricsKpis.slaComplianceGlobal != null ? <><AnimatedNumber value={metricsKpis.slaComplianceGlobal} />%</> : 'N/A'}
+              </p>
+              <div className="flex items-center gap-1.5">
+                <BarChart3 className="w-4 h-4 flex-shrink-0" style={{
+                  color: (metricsKpis.slaComplianceGlobal ?? 0) >= 80 ? '#22c55e' : (metricsKpis.slaComplianceGlobal ?? 0) >= 60 ? '#f59e0b' : styles.text.secondary
+                }} />
+                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Cumplimiento SLA Global</p>
+              </div>
+              <p className="text-[10px] mt-1" style={{color: styles.text.tertiary}}>
+                {metricsKpis.slaPorEtapa?.enTiempo ?? 0} / {metricsKpis.slaPorEtapa?.total ?? 0} Casos con SLA global en tiempo / Casos totales
+              </p>
             </div>
-            <p className="text-[10px] mt-1" style={{color: casosEnRiesgo > 0 ? '#f97316' : styles.text.tertiary}}>
-              {casosEnRiesgo > 0 ? 'Requieren atención' : 'Bajo control'}
-            </p>
           </div>
         </div>
-      </div>
 
-      {/* KPIs y Métricas de Rendimiento */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* SLA Compliance */}
-        <div 
+        {/* Cumplimiento SLA Por Etapa */}
+        <div
           className="p-4 rounded-xl border-2 transition-all duration-200 relative overflow-hidden"
           style={{
             ...styles.card,
@@ -1423,7 +1424,7 @@ const AdminPanel: React.FC = () => {
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
-            e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
+            e.currentTarget.style.transform = 'scale(1.01) translateY(-2px)';
             e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
           }}
           onMouseLeave={(e) => {
@@ -1434,146 +1435,46 @@ const AdminPanel: React.FC = () => {
         >
           <div className="absolute top-3 right-3">
             <BarChart3 className="w-6 h-6" style={{
-              color: kpis && kpis.slaCompliance !== null && kpis.slaCompliance !== undefined && kpis.slaCompliance >= 80 
-                ? '#22c55e' 
-                : kpis && kpis.slaCompliance !== null && kpis.slaCompliance !== undefined && kpis.slaCompliance >= 60
-                ? '#f59e0b'
-                : styles.text.tertiary
+              color: (metricsKpis.slaPorEtapaCompliance ?? 0) >= 80 ? '#22c55e' : (metricsKpis.slaPorEtapaCompliance ?? 0) >= 60 ? '#f59e0b' : styles.text.tertiary
             }} />
           </div>
           <div className="flex items-start justify-between mb-2 pr-8">
             <div className="flex-1">
               <p className="text-4xl font-black leading-none mb-1.5" style={{
-                color: kpis && kpis.slaCompliance !== null && kpis.slaCompliance !== undefined && kpis.slaCompliance >= 80 
-                  ? '#22c55e' 
-                  : kpis && kpis.slaCompliance !== null && kpis.slaCompliance !== undefined && kpis.slaCompliance >= 60
-                  ? '#f59e0b'
-                  : styles.text.tertiary
+                color: (metricsKpis.slaPorEtapaCompliance ?? 0) >= 80 ? '#22c55e' : (metricsKpis.slaPorEtapaCompliance ?? 0) >= 60 ? '#f59e0b' : styles.text.secondary
               }}>
-                {kpis && kpis.slaCompliance !== null && kpis.slaCompliance !== undefined ? (
-                  <>
-                    <AnimatedNumber value={kpis.slaCompliance} />%
-                  </>
-                ) : (
-                  'N/A'
-                )}
+                {metricsKpis.slaPorEtapaCompliance != null ? <><AnimatedNumber value={metricsKpis.slaPorEtapaCompliance} />%</> : 'N/A'}
               </p>
               <div className="flex items-center gap-1.5">
                 <BarChart3 className="w-4 h-4 flex-shrink-0" style={{
-                  color: kpis && kpis.slaCompliance !== null && kpis.slaCompliance !== undefined && kpis.slaCompliance >= 80 
-                    ? '#22c55e' 
-                    : kpis && kpis.slaCompliance !== null && kpis.slaCompliance !== undefined && kpis.slaCompliance >= 60
-                    ? '#f59e0b'
-                    : styles.text.secondary
+                  color: (metricsKpis.slaPorEtapaCompliance ?? 0) >= 80 ? '#22c55e' : (metricsKpis.slaPorEtapaCompliance ?? 0) >= 60 ? '#f59e0b' : styles.text.secondary
                 }} />
-                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>SLA Compliance</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* CSAT Score */}
-        <div 
-          className="p-4 rounded-xl border-2 transition-all duration-200 relative overflow-hidden"
-          style={{
-            ...styles.card,
-            borderColor: 'rgba(71, 85, 105, 0.3)',
-            backgroundColor: styles.card.backgroundColor,
-            animation: 'fadeInSlide 0.3s ease-out 0.4s both',
-            transform: 'scale(1)',
-            transition: 'all 0.2s ease-in-out'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
-            e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
-            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
-            e.currentTarget.style.transform = 'scale(1) translateY(0)';
-            e.currentTarget.style.boxShadow = '';
-          }}
-        >
-          <div className="absolute top-3 right-3">
-            <TrendingUp className="w-6 h-6" style={{
-              color: kpis && kpis.csatScore !== null && kpis.csatScore !== undefined && kpis.csatScore >= 4
-                ? '#22c55e'
-                : kpis && kpis.csatScore !== null && kpis.csatScore !== undefined && kpis.csatScore >= 3
-                ? '#f59e0b'
-                : styles.text.secondary
-            }} />
-          </div>
-          <div className="flex items-start justify-between mb-2 pr-8">
-            <div className="flex-1">
-              <p className="text-4xl font-black leading-none mb-1.5" style={{
-                color: kpis && kpis.csatScore !== null && kpis.csatScore !== undefined && kpis.csatScore >= 4
-                  ? '#22c55e'
-                  : kpis && kpis.csatScore !== null && kpis.csatScore !== undefined && kpis.csatScore >= 3
-                  ? '#f59e0b'
-                  : styles.text.primary
-              }}>
-                {kpis && kpis.csatScore !== null && kpis.csatScore !== undefined ? (
-                  <>
-                    <AnimatedNumber value={kpis.csatScore} />
-                  </>
-                ) : (
-                  'N/A'
-                )}
-              </p>
-              <div className="flex items-center gap-1.5">
-                <TrendingUp className="w-4 h-4 flex-shrink-0" style={{
-                  color: kpis && kpis.csatScore !== null && kpis.csatScore !== undefined && kpis.csatScore >= 4
-                    ? '#22c55e'
-                    : kpis && kpis.csatScore !== null && kpis.csatScore !== undefined && kpis.csatScore >= 3
-                    ? '#f59e0b'
-                    : styles.text.secondary
-                }} />
-                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>CSAT Score</p>
+                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Cumplimiento SLA Por Etapa</p>
               </div>
               <p className="text-[10px] mt-1" style={{color: styles.text.tertiary}}>
-                Escala 1-5
+                casos con SLA por etapa en tiempo / Caso totales
               </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Total Categorías */}
-        <div 
-          className="p-4 rounded-xl border-2 transition-all duration-200 relative overflow-hidden"
-          style={{
-            ...styles.card,
-            borderColor: 'rgba(71, 85, 105, 0.3)',
-            animation: 'fadeInSlide 0.3s ease-out 0.45s both',
-            transform: 'scale(1)',
-            transition: 'all 0.2s ease-in-out'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
-            e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
-            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
-            e.currentTarget.style.transform = 'scale(1) translateY(0)';
-            e.currentTarget.style.boxShadow = '';
-          }}
-        >
-          <div className="absolute top-3 right-3">
-            <FolderOpen className="w-6 h-6" style={{color: styles.text.secondary}} />
-          </div>
-          <div className="flex items-start justify-between mb-2 pr-8">
-            <div className="flex-1">
-              <p className="text-4xl font-black leading-none mb-1.5" style={{color: styles.text.primary}}>
-                <AnimatedNumber value={totalCategorias} />
-              </p>
-              <div className="flex items-center gap-1.5">
-                <FolderOpen className="w-4 h-4 flex-shrink-0" style={{color: styles.text.secondary}} />
-                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Categorías</p>
-              </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Pipeline por Etapa */}
+      <StagePipeline
+        casos={casosSeguros as any}
+        estados={estados}
+        onStageClick={(estadoNombre) => navigate('/app/admin/casos', { state: { estadoFilter: estadoNombre } })}
+        theme={theme}
+      />
+
+      {/* Etapas Vencidas: pipeline de barras con ocurrencias por etapa */}
+      <EtapasVencidasPipeline
+        counts={etapasVencidasPorMes}
+        total={etapasVencidasTotal}
+        monthLabel={pipelineMonthLabel}
+        estados={estados}
+        navigate={navigate}
+      />
 
       {/* Gráficas Visuales */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1878,8 +1779,179 @@ const AdminPanel: React.FC = () => {
                     />
                   ))}
                 </Bar>
-              </BarChart>
+               </BarChart>
             </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* === Cards de Totales del Sistema (adicionales, abajo) === */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Total de Casos */}
+        <div
+          className="p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden"
+          style={{
+            ...styles.card,
+            borderColor: 'rgba(71, 85, 105, 0.3)',
+            backgroundColor: styles.card.backgroundColor,
+            animation: 'fadeInSlide 0.3s ease-out 0.05s both',
+            transform: 'scale(1)',
+            transition: 'all 0.2s ease-in-out'
+          }}
+          onClick={() => navigate('/app/admin/casos')}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
+            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
+            e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
+            e.currentTarget.style.boxShadow = '';
+            e.currentTarget.style.transform = 'scale(1) translateY(0)';
+          }}
+        >
+          <div className="absolute top-3 right-3">
+            <Ticket className="w-6 h-6" style={{color: '#3b82f6'}} />
+          </div>
+          <div className="flex items-start justify-between mb-2 pr-8">
+            <div className="flex-1">
+              <p className="text-4xl font-black leading-none mb-1.5" style={{color: '#3b82f6'}}>
+                <AnimatedNumber value={totalCasos} />
+              </p>
+              <div className="flex items-center gap-1.5">
+                <Ticket className="w-4 h-4 flex-shrink-0" style={{color: '#3b82f6'}} />
+                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Total Casos</p>
+              </div>
+              <p className="text-[10px] mt-1" style={{color: styles.text.tertiary}}>
+                {casosAbiertos} abiertos • {casosCerrados} cerrados • {casosCriticos} críticos
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Total de Usuarios */}
+        <div
+          className="p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden"
+          style={{
+            ...styles.card,
+            borderColor: 'rgba(71, 85, 105, 0.3)',
+            backgroundColor: styles.card.backgroundColor,
+            animation: 'fadeInSlide 0.3s ease-out 0.1s both',
+            transform: 'scale(1)',
+            transition: 'all 0.2s ease-in-out'
+          }}
+          onClick={() => navigate('/app/admin/usuarios')}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
+            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
+            e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
+            e.currentTarget.style.boxShadow = '';
+            e.currentTarget.style.transform = 'scale(1) translateY(0)';
+          }}
+        >
+          <div className="absolute top-3 right-3">
+            <Users className="w-6 h-6" style={{color: '#8b5cf6'}} />
+          </div>
+          <div className="flex items-start justify-between mb-2 pr-8">
+            <div className="flex-1">
+              <p className="text-4xl font-black leading-none mb-1.5" style={{color: '#8b5cf6'}}>
+                <AnimatedNumber value={totalUsuarios} />
+              </p>
+              <div className="flex items-center gap-1.5">
+                <Users className="w-4 h-4 flex-shrink-0" style={{color: '#8b5cf6'}} />
+                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Total Usuarios</p>
+              </div>
+              <p className="text-[10px] mt-1" style={{color: styles.text.tertiary}}>
+                {usuariosPorRol.agente} agentes • {usuariosPorRol.supervisor} supervisores{usuariosPorRol.admin > 0 ? ` • ${usuariosPorRol.admin} admin` : ''}{usuariosPorRol.gerente > 0 ? ` • ${usuariosPorRol.gerente} gerentes` : ''}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Total de Agentes */}
+        <div
+          className="p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden"
+          style={{
+            ...styles.card,
+            borderColor: 'rgba(71, 85, 105, 0.3)',
+            backgroundColor: styles.card.backgroundColor,
+            animation: 'fadeInSlide 0.3s ease-out 0.15s both',
+            transform: 'scale(1)',
+            transition: 'all 0.2s ease-in-out'
+          }}
+          onClick={() => navigate('/app/agentes')}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
+            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
+            e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
+            e.currentTarget.style.boxShadow = '';
+            e.currentTarget.style.transform = 'scale(1) translateY(0)';
+          }}
+        >
+          <div className="absolute top-3 right-3">
+            <UserCheck className="w-6 h-6" style={{color: '#22c55e'}} />
+          </div>
+          <div className="flex items-start justify-between mb-2 pr-8">
+            <div className="flex-1">
+              <p className="text-4xl font-black leading-none mb-1.5" style={{color: '#22c55e'}}>
+                <AnimatedNumber value={totalAgentes} />
+              </p>
+              <div className="flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4 flex-shrink-0" style={{color: '#22c55e'}} />
+                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Total Agentes</p>
+              </div>
+              <p className="text-[10px] mt-1" style={{color: styles.text.tertiary}}>
+                {agentesActivos} activos • {agentesInactivos} inactivos
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Total de Clientes */}
+        <div
+          className="p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 relative overflow-hidden"
+          style={{
+            ...styles.card,
+            borderColor: 'rgba(71, 85, 105, 0.3)',
+            backgroundColor: styles.card.backgroundColor,
+            animation: 'fadeInSlide 0.3s ease-out 0.2s both',
+            transform: 'scale(1)',
+            transition: 'all 0.2s ease-in-out'
+          }}
+          onClick={() => navigate('/app/admin/casos')}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.5)';
+            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.08)';
+            e.currentTarget.style.transform = 'scale(1.02) translateY(-2px)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = 'rgba(71, 85, 105, 0.3)';
+            e.currentTarget.style.boxShadow = '';
+            e.currentTarget.style.transform = 'scale(1) translateY(0)';
+          }}
+        >
+          <div className="absolute top-3 right-3">
+            <Building2 className="w-6 h-6" style={{color: '#a855f7'}} />
+          </div>
+          <div className="flex items-start justify-between mb-2 pr-8">
+            <div className="flex-1">
+              <p className="text-4xl font-black leading-none mb-1.5" style={{color: '#a855f7'}}>
+                <AnimatedNumber value={totalClientes} />
+              </p>
+              <div className="flex items-center gap-1.5">
+                <Building2 className="w-4 h-4 flex-shrink-0" style={{color: '#a855f7'}} />
+                <p className="text-xs font-bold uppercase tracking-wide" style={{color: styles.text.secondary}}>Total Clientes</p>
+              </div>
+              <p className="text-[10px] mt-1" style={{color: styles.text.tertiary}}>
+                {clientesActivos} activos
+              </p>
+            </div>
           </div>
         </div>
       </div>

@@ -860,7 +860,7 @@ export const createCase = async (caseData: {
  * @param includeClosed incluir casos cerrados
  * @param options opciones de filtro (fechaInicio, fechaFin)
  */
-export const getCases = async (includeClosed: boolean = false, options?: { fechaInicio?: string; fechaFin?: string; pais?: string }): Promise<Case[]> => {
+export const getCases = async (includeClosed: boolean = false, options?: { fechaInicio?: string; fechaFin?: string; pais?: string; agentId?: string }): Promise<Case[]> => {
   const actor = getActor();
   const userRole = getUserRole();
 
@@ -914,7 +914,8 @@ export const getCases = async (includeClosed: boolean = false, options?: { fecha
   const paisParam = paisValue ? `&pais=${encodeURIComponent(paisValue)}` : '';
   const fechaInicioParam = options?.fechaInicio ? `&fechaInicio=${encodeURIComponent(options.fechaInicio)}` : '';
   const fechaFinParam = options?.fechaFin ? `&fechaFin=${encodeURIComponent(options.fechaFin)}` : '';
-  const response = await fetch(`${API_CONFIG.WEBHOOK_CASOS_URL}?_t=${Date.now()}${paisParam}${closedParam}${fechaInicioParam}${fechaFinParam}`, {
+  const agentIdParam = options?.agentId && options.agentId !== 'todos' ? `&agentId=${encodeURIComponent(options.agentId)}` : '';
+  const response = await fetch(`${API_CONFIG.WEBHOOK_CASOS_URL}?_t=${Date.now()}${paisParam}${closedParam}${fechaInicioParam}${fechaFinParam}${agentIdParam}`, {
     method: 'GET',
     headers: { ...getAuthHeaders(), 'Cache-Control': 'no-cache' }
   });
