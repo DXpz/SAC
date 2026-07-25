@@ -5,11 +5,12 @@ import { API_CONFIG } from '../config';
 import { sapService, ClienteListado } from '../services/sapService';
 import { getUserCountry } from '../services/caseService';
 import { Case, CaseStatus, Cliente, Categoria, Agente } from '../types';
-import { Search, Plus, Filter, ChevronRight, X, Calendar, User, Clock, AlertTriangle, Timer, HelpCircle, CheckCircle2 } from 'lucide-react';
+import { Search, Plus, Filter, ChevronRight, X, Calendar, User, Clock, AlertTriangle, Timer, HelpCircle, CheckCircle2, List, Grid3x3, Download, FileSpreadsheet } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import LoadingScreen from '../components/LoadingScreen';
 import LoadingLogo from '../components/LoadingLogo';
 import { getStoredFilters, getDateFiltros, getPaisFromFilters } from '../services/filterService';
+import { exportToExcel, ExcelColumn } from '../utils/excelExport';
 
 const AdminBandejaCasos: React.FC = () => {
   const [casos, setCasos] = useState<Case[]>([]);
@@ -389,6 +390,38 @@ const loadAgentes = async () => {
     }
   };
   loadCasosRef.current = loadCasos;
+
+  // Helper: exportar los casos filtrados actuales a Excel (CSV)
+  const handleExportExcel = () => {
+    const currentUser = api.getUser();
+    const paisUsuario = (currentUser as any)?.pais || '';
+    const sufijo = showCerrados ? 'finalizados' : 'abiertos';
+    const fecha = new Date().toISOString().slice(0, 10);
+    const filename = `admin_bandeja_${sufijo}_${paisUsuario || 'todos'}_${fecha}.csv`;
+
+    const columns: ExcelColumn<any>[] = [
+      { header: 'ID Caso', value: c => c.ticketNumber || c.case_id || c.idCaso || c.id || '' },
+      { header: 'Estado', value: c => c.status || c.estado || '' },
+      { header: 'Prioridad', value: c => c.priority || c.prioridad || '' },
+      { header: 'Categoría', value: c => (typeof c.categoria === 'object' ? c.categoria?.categoria : c.categoria) || '' },
+      { header: 'País', value: c => c.pais || '' },
+      { header: 'Cliente', value: c => c.clientName || c.cliente?.CardName || '' },
+      { header: 'ID Cliente', value: c => c.clientId || c.cliente_id || '' },
+      { header: 'Email Cliente', value: c => c.clientEmail || c.email_cliente || c.emailNotificacion || '' },
+      { header: 'Contacto', value: c => c.contacto_principal || '' },
+      { header: 'Teléfono', value: c => c.telefono_cliente || '' },
+      { header: 'Agente', value: c => (typeof c.agenteAsignado === 'object' ? c.agenteAsignado?.nombre : c.agenteAsignado) || '' },
+      { header: 'ID Agente', value: c => (typeof c.agenteAsignado === 'object' ? c.agenteAsignado?.id_agente : c.agenteId) || '' },
+      { header: 'Asunto', value: c => c.subject || c.asunto || '' },
+      { header: 'SLA Comprometido', value: c => c.slaDias != null ? `${c.slaDias} días` : '' },
+      { header: 'SLA Vencido', value: c => c.slaExpired ? 'Sí' : 'No' },
+      { header: 'Días Restantes', value: c => c.diasRestantes != null ? String(c.diasRestantes) : '' },
+      { header: 'Fecha Creación', value: c => c.fechaCreacionFormateada || c.createdAt || c.fecha_creacion || '' },
+      { header: 'Fecha Límite SLA', value: c => c.fechaFinSla || c.slaDeadline || '' },
+      { header: 'Descripción', value: c => c.description || c.descripcion || '' },
+    ];
+    exportToExcel(filename, filtered, columns);
+  };
 
   // Aplicar todos los filtros
   useEffect(() => {
@@ -927,6 +960,27 @@ const loadAgentes = async () => {
               transform: 'rotate(90deg)'
             }} />
           </div>
+
+          {/* Botón de descarga Excel */}
+          <button
+            onClick={handleExportExcel}
+            disabled={filtered.length === 0}
+            className="text-white px-3 py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-lg"
+            style={{
+              backgroundColor: filtered.length === 0 ? 'rgba(16, 122, 180, 0.4)' : '#107ab4',
+              cursor: filtered.length === 0 ? 'not-allowed' : 'pointer',
+              opacity: filtered.length === 0 ? 0.6 : 1
+            }}
+            title={filtered.length === 0 ? 'No hay casos para exportar' : `Descargar ${filtered.length} casos en Excel/CSV`}
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Excel</span>
+            {filtered.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded text-[10px]" style={{backgroundColor: 'rgba(255,255,255,0.2)'}}>
+                {filtered.length}
+              </span>
+            )}
+          </button>
 </div>
       </div>
 

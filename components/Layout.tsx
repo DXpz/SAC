@@ -152,13 +152,13 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         roles: ['SUPERVISOR'] as Role[]
     },
     {
-        name: 'Bandeja Global',
+        name: 'Bandeja de Casos Abiertos',
         path: '/app/casos',
         icon: Ticket,
         roles: ['SUPERVISOR'] as Role[]
     },
     {
-        name: 'Casos Cerrados',
+        name: 'Bandeja de Finalizados',
         path: '/app/casos?filter=cerrados',
         icon: Ticket,
         roles: ['SUPERVISOR', 'ADMINISTRADOR'] as Role[]
