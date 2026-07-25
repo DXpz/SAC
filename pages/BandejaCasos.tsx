@@ -536,6 +536,10 @@ const handleExportExcel = () => {
     { header: 'Asunto', value: c => c.subject || c.asunto || '' },
     { header: 'SLA Comprometido', value: c => c.slaDias != null ? `${c.slaDias} días` : '' },
     { header: 'SLA Vencido', value: c => c.slaExpired ? 'Sí' : 'No' },
+    { header: 'Etapas Vencidas', value: c => {
+      const etapas: string[] = Array.isArray((c as any).etapasVencidas) ? (c as any).etapasVencidas : [];
+      return etapas.length > 0 ? etapas.join(' | ') : '—';
+    } },
     { header: 'Días Restantes', value: c => c.diasRestantes != null ? String(c.diasRestantes) : '' },
     { header: 'Fecha Creación', value: c => c.fechaCreacionFormateada || c.createdAt || c.fecha_creacion || '' },
     { header: 'Fecha Límite SLA', value: c => c.fechaFinSla || c.slaDeadline || '' },
