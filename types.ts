@@ -144,6 +144,8 @@ export interface Case {
   transiciones?: CaseTransition[];
   // Estados finales disponibles (viene de case.query)
   estadosFinales?: EstadoFinal[];
+  // Modelos de equipos asociados al caso (categorías como Ingreso a Taller).
+  modelosEquipos?: { modelo: string; cantidad: number }[];
 }
 
 // Mantener Caso para compatibilidad con componentes existentes

@@ -36,8 +36,58 @@ const NuevoCasoPublico: React.FC = () => {
     telefono: '',
     email: '',
     emailNotificacion: '',
-    canalContacto: '' as Channel | ''
+    canalcontacto: '' as Channel | ''
   });
+
+  // Modelos de equipos (solo se usa cuando la categoria seleccionada es
+  // "Ingreso de Equipos a taller", id=67 en la BD). Cada modelo es una
+  // tupla { modelo, cantidad, imei }. La cantidad es DINAMICA: el usuario puede
+  // agregar o quitar filas con los botones "+ Agregar modelo" / "X".
+  // "imei" es opcional y acepta uno o varios IMEIs separados por coma
+  // (uno por unidad, p.ej. cantidad=3 -> "123,456,789").
+  // Empezamos con UNA fila vacia para que el usuario sepa que puede agregar.
+  const [modelos, setModelos] = useState<Array<{ modelo: string; cantidad: number; imei: string }>>([
+    { modelo: '', cantidad: 0, imei: '' },
+  ]);
+
+  // Lista de modelos disponibles para el select. Se carga una sola vez.
+  const [modelosDisponibles, setModelosDisponibles] = useState<string[]>([
+    // Defaults hardcoded como fallback (si la BD no responde)
+    'TSP-2 V1 3G', 'TSP-2 V2 3G', 'FMT-2003 3G', 'TCR-200 3G',
+    'TSP-2 V1 4G', 'TSP-3 4G', 'TSP-4 V1 4G', 'TSP-4 V2 4G NFC', 'TSP-4 V3 4G',
+    'FMT-1000 V1 4G', 'FMT-1000 V2 4G NFC', 'FMT-1001 4G', 'FMT-1003 4G', 'FMT-1005 4G',
+    'FMT-2004 4G NFC', 'FMT-2005 4G', 'FMT-2006 4G NFC', 'FMT-2007 4G NFC',
+    'TCR-200 4G', 'FMT-4000 4G NFC', 'TCP-1 4G', 'TCP-4 4G', 'TCP-5 4G', 'TCP-7 4G', 'TCP-8 4G',
+    'TAC-1', 'TAC-3', 'TAC-4', 'TAC-6', 'TAC-7', 'TAC-8', 'TCR-300',
+    'Tiope 1', 'Tiope 2', 'Tiope 3', 'Tiope 4', 'Tiope 6',
+    'Ruggear RG725', 'SG-200 4G', 'SG-750 4G', 'Bodycam',
+    'Syrus Lynx 4G', 'Tag - Marcación',
+  ]);
+  // ID de la categoria que activa el bloque de modelos.
+  const CAT_EQUIPOS_ID = 67;
+
+  // Solo mostrar el bloque de modelos si la categoria seleccionada es
+  // "Ingreso de Equipos a taller". Reseteamos los modelos al cambiar de
+  // categoria (para que no queden modelos fantasma de otra categoria).
+  const isEquiposCategoria = () => {
+    const cat = categorias.find(c => String(c.id) === String(form.categoriaId));
+    return cat?.nombre?.toLowerCase().includes('ingreso de equipos a taller');
+  };
+  const updateModelo = (idx: number, field: 'modelo' | 'cantidad' | 'imei', value: string | number) => {
+    setModelos(prev => prev.map((m, i) => i === idx ? { ...m, [field]: value } : m));
+  };
+  // Agregar una nueva fila vacia al final del array.
+  const agregarModelo = () => {
+    setModelos(prev => [...prev, { modelo: '', cantidad: 0, imei: '' }]);
+  };
+  // Quitar la fila en el indice dado. Si solo queda una fila, la vacia
+  // en vez de eliminarla (para que el usuario siempre tenga al menos una).
+  const quitarModelo = (idx: number) => {
+    setModelos(prev => prev.length > 1
+      ? prev.filter((_, i) => i !== idx)
+      : [{ modelo: '', cantidad: 0, imei: '' }]
+    );
+  };
 
   const [clienteSearchTerm, setClienteSearchTerm] = useState('');
   const [showClienteDropdown, setShowClienteDropdown] = useState(false);
@@ -185,6 +235,18 @@ const NuevoCasoPublico: React.FC = () => {
 
     setSubmitting(true);
     try {
+      // Solo enviar modelos si la categoria seleccionada es "Ingreso de Equipos
+      // a taller" y al menos uno tiene modelo+cantidad. Limpiar arrays vacios.
+      const modelosValidos = isEquiposCategoria()
+        ? modelos
+            .filter(m => m.modelo && m.cantidad > 0)
+            // Limpiar IMEI: trim y descartar si queda vacio (opcional).
+            .map(m => ({
+              modelo: m.modelo,
+              cantidad: m.cantidad,
+              ...(m.imei && m.imei.trim() ? { imei: m.imei.trim() } : {}),
+            }))
+        : [];
       const payload = {
         pais,
         cliente_id: form.clienteId,
@@ -194,7 +256,8 @@ const NuevoCasoPublico: React.FC = () => {
         telefono: form.telefono.trim(),
         email: form.email.trim(),
         email_notificacion: form.emailNotificacion.trim() || undefined,
-        canal_contacto: form.canalContacto
+        canal_contacto: form.canalContacto,
+        modelos: modelosValidos.length > 0 ? modelosValidos : undefined,
       };
 
       const url = `${API_CONFIG.WEBHOOK_URL}/api/public/casos`;
@@ -239,6 +302,7 @@ const NuevoCasoPublico: React.FC = () => {
       emailNotificacion: '',
       canalContacto: ''
     });
+    setModelos([{ modelo: '', cantidad: 0 }]);
     setClienteSearchTerm('');
     setValidationErrors([]);
     setErrorMessage(null);
@@ -506,7 +570,16 @@ const NuevoCasoPublico: React.FC = () => {
                 </label>
                 <select
                   value={form.categoriaId}
-                  onChange={(e) => setForm(f => ({ ...f, categoriaId: e.target.value }))}
+                  onChange={(e) => {
+                    const newId = e.target.value;
+                    // Si cambia de categoria (no es "Equipos"), resetear modelos a 1 fila vacia.
+                    const cat = categorias.find(c => String(c.id) === String(newId));
+                    const isEquipos = cat?.nombre?.toLowerCase().includes('ingreso de equipos a taller');
+                    if (!isEquipos) {
+    setModelos([{ modelo: '', cantidad: 0, imei: '' }]);
+                    }
+                    setForm(f => ({ ...f, categoriaId: newId }));
+                  }}
                   disabled={!pais || loadingCategorias}
                   className={inputBaseClass}
                   style={{ ...styles.input, opacity: (!pais || loadingCategorias) ? 0.5 : 1 }}
@@ -519,6 +592,129 @@ const NuevoCasoPublico: React.FC = () => {
                   ))}
                 </select>
               </div>
+
+              {/* Modelos de equipos (solo si la categoria seleccionada es
+                  "Ingreso de Equipos a taller"). Lista DINAMICA: el usuario
+                  puede agregar o quitar modelos con los botones "+ Agregar"
+                  y "X". No hay limite de modelos. */}
+              {isEquiposCategoria() && (
+                <div
+                  className="mt-3 p-3 rounded-lg border"
+                  style={{
+                    backgroundColor: styles.input.backgroundColor,
+                    borderColor: styles.input.borderColor,
+                  }}
+                >
+                  <p
+                    className="text-xs font-semibold mb-2"
+                    style={{ color: styles.text.secondary }}
+                  >
+                    Se tiene que desplegar estas variables
+                  </p>
+                  <div className="space-y-2">
+                    {modelos.map((m, idx) => (
+                      <div key={idx} className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <label
+                            className="text-xs font-medium w-20 flex-shrink-0"
+                            style={{ color: styles.text.tertiary }}
+                          >
+                            Modelo {idx + 1}
+                          </label>
+                          <select
+                            value={m.modelo}
+                            onChange={(e) => updateModelo(idx, 'modelo', e.target.value)}
+                            className="flex-1 min-w-0 px-2 py-1.5 rounded-md border text-xs focus:outline-none focus:ring-1"
+                            style={{
+                              backgroundColor: styles.input.backgroundColor,
+                              borderColor: styles.input.borderColor,
+                              color: styles.text.primary,
+                            }}
+                          >
+                            <option value="">Selecciona un modelo</option>
+                            {modelosDisponibles.map(modelo => (
+                              <option key={modelo} value={modelo}>{modelo}</option>
+                            ))}
+                          </select>
+                          <input
+                            type="number"
+                            min="0"
+                            value={m.cantidad || ''}
+                            onChange={(e) => updateModelo(idx, 'cantidad', parseInt(e.target.value) || 0)}
+                            placeholder="Cantidad"
+                            className="w-20 px-2 py-1.5 rounded-md border text-xs focus:outline-none focus:ring-1"
+                            style={{
+                              backgroundColor: styles.input.backgroundColor,
+                              borderColor: styles.input.borderColor,
+                              color: styles.text.primary,
+                            }}
+                          />
+                          {/* Boton para quitar esta fila. Si solo queda una,
+                              se reemplaza por una vacia en vez de eliminarse. */}
+                          <button
+                            type="button"
+                            onClick={() => quitarModelo(idx)}
+                            title={modelos.length > 1 ? 'Quitar este modelo' : 'Limpiar este modelo'}
+                            className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-md border text-xs transition-colors"
+                            style={{
+                              backgroundColor: 'transparent',
+                              borderColor: 'rgba(239, 68, 68, 0.3)',
+                              color: '#ef4444',
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.backgroundColor = 'transparent';
+                            }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                        {/* Campo IMEI (opcional). Acepta uno o varios
+                            IMEIs separados por coma (uno por unidad). */}
+                        <div className="flex items-center gap-2 pl-[5.5rem]">
+                          <label
+                            className="text-[10px] font-semibold uppercase tracking-wide flex-shrink-0"
+                            style={{ color: styles.text.tertiary }}
+                          >
+                            IMEI
+                          </label>
+                          <input
+                            type="text"
+                            value={m.imei}
+                            onChange={(e) => updateModelo(idx, 'imei', e.target.value)}
+                            placeholder={m.cantidad > 1
+                              ? `IMEIs separados por coma (${m.cantidad} esperados)`
+                              : 'IMEI (opcional)'}
+                            className="flex-1 min-w-0 px-2 py-1.5 rounded-md border text-xs focus:outline-none focus:ring-1"
+                            style={{
+                              backgroundColor: styles.input.backgroundColor,
+                              borderColor: styles.input.borderColor,
+                              color: styles.text.primary,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                    {/* Link pequeno subrayado para agregar otra fila. */}
+                    <button
+                      type="button"
+                      onClick={agregarModelo}
+                      className="text-xs font-medium underline mt-1"
+                      style={{ color: styles.text.secondary }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = styles.text.primary;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = styles.text.secondary;
+                      }}
+                    >
+                      + Agregar modelo
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* === COLUMNA DERECHA === */}

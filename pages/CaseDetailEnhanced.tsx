@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { Case, CaseStatus, Cliente, Agente } from '../types';
 import { STATE_COLORS } from '../constants';
-import { ArrowLeft, MessageSquare, User, Building2, Phone, Mail, CheckCircle2, Clock, X, AlertTriangle, Lock, History, Send, Users, TrendingUp } from 'lucide-react';
+import { ArrowLeft, MessageSquare, User, Building2, Phone, Mail, CheckCircle2, Clock, X, AlertTriangle, Lock, History, Send, Users, TrendingUp, Package } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import LoadingScreen from '../components/LoadingScreen';
 import { usePermissions } from '../hooks/usePermissions';
@@ -623,6 +623,39 @@ const CaseDetail: React.FC = () => {
                 </div>
             </div>
           </section>
+
+          {/* Equipos Asociados */}
+          {caso.modelosEquipos && caso.modelosEquipos.length > 0 && (
+            <section className="rounded-xl border p-5 shadow-sm" style={{...styles.card}}>
+              <div className="flex items-center gap-2 mb-4">
+                <div className="p-2 rounded-lg" style={{backgroundColor: theme === 'dark' ? '#020617' : '#fef3c7'}}>
+                  <Package className="w-4 h-4" style={{color: '#d97706'}} />
+                </div>
+                <h3 className="text-sm font-bold uppercase tracking-wide" style={{color: styles.text.primary}}>Equipos</h3>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{backgroundColor: theme === 'dark' ? 'rgba(217, 119, 6, 0.15)' : '#fef3c7', color: '#d97706'}}>
+                  {caso.modelosEquipos.length} {caso.modelosEquipos.length === 1 ? 'modelo' : 'modelos'}
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                {caso.modelosEquipos.map((eq, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-3 p-3 rounded-lg border" style={{backgroundColor: styles.input.backgroundColor, borderColor: styles.input.borderColor}}>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs flex-shrink-0" style={{backgroundColor: theme === 'dark' ? 'rgba(217, 119, 6, 0.2)' : '#fed7aa', color: '#d97706'}}>
+                        {eq.cantidad}x
+                      </div>
+                      <p className="text-xs font-semibold truncate" style={{color: styles.text.primary}}>{eq.modelo}</p>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between pt-2 px-1 border-t" style={{borderColor: styles.input.borderColor}}>
+                  <p className="text-xs font-medium" style={{color: styles.text.secondary}}>Total de unidades</p>
+                  <p className="text-sm font-bold" style={{color: '#d97706'}}>
+                    {caso.modelosEquipos.reduce((acc, eq) => acc + (Number(eq.cantidad) || 0), 0)}
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* Agente Asignado */}
           <section className="rounded-xl border p-5 shadow-sm" style={{...styles.card}}>

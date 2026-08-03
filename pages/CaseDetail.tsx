@@ -7,7 +7,7 @@ import { getUserCountry } from '../services/caseService';
 import { Case, CaseStatus, Cliente, AutorRol, HistorialEntry } from '../types';
 import { getStateBadgeColor } from '../constants';
 import { updateCaseStatus, updateCaseData, sendCaseCloseWebhook } from '../services/caseService';
-import { ArrowLeft, MessageSquare, User, Building2, Phone, Mail, CheckCircle2, Clock, X, AlertTriangle, Lock, History, Users, TrendingUp, AlertCircle, Edit, Save, Search, Folder, Tag, Bell, UserCheck, FileText } from 'lucide-react';
+import { ArrowLeft, MessageSquare, User, Building2, Phone, Mail, CheckCircle2, Clock, X, AlertTriangle, Lock, History, Users, TrendingUp, AlertCircle, Edit, Save, Search, Folder, Tag, Bell, UserCheck, FileText, Package } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import LoadingScreen from '../components/LoadingScreen';
 
@@ -2667,6 +2667,90 @@ const [requiereEquipo, setRequiereEquipo] = useState(false); // Para Diagnostico
               </div>
             )}
           </section>
+
+          {/* Equipos Asociados */}
+          {caso.modelosEquipos && caso.modelosEquipos.length > 0 && (
+            <section
+              className="rounded-xl border p-5 shadow-sm transition-all hover:shadow-md"
+              style={{
+                backgroundColor: theme === 'dark' ? '#0f172a' : '#ffffff',
+                borderColor: styles.card.borderColor,
+                color: styles.card.color,
+                animation: 'fadeInSlide 0.3s ease-out 0.28s both'
+              }}
+            >
+              <div className="flex items-center gap-2 mb-4">
+                <div className="p-2 rounded-lg" style={{backgroundColor: theme === 'dark' ? '#020617' : '#fef3c7'}}>
+                  <Package className="w-4 h-4" style={{color: '#d97706'}} />
+                </div>
+                <h3 className="text-sm font-bold uppercase tracking-wide" style={{color: styles.text.primary}}>Equipos</h3>
+                <span
+                  className="text-xs font-semibold px-2 py-0.5 rounded-full ml-auto"
+                  style={{backgroundColor: theme === 'dark' ? 'rgba(217, 119, 6, 0.15)' : '#fef3c7', color: '#d97706'}}
+                >
+                  {caso.modelosEquipos.length} {caso.modelosEquipos.length === 1 ? 'modelo' : 'modelos'}
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                {caso.modelosEquipos.map((eq, idx) => {
+                  // IMEIs vienen como string separado por comas. Lo partimos
+                  // para mostrarlos como lista (uno por linea). Si la cantidad
+                  // es 1 y hay un IMEI, mostramos solo el valor.
+                  const imeisRaw = (eq as any).imei;
+                  const imeis = imeisRaw
+                    ? String(imeisRaw).split(',').map(s => s.trim()).filter(Boolean)
+                    : [];
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-lg border p-3"
+                      style={{backgroundColor: styles.input.backgroundColor, borderColor: styles.input.borderColor}}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-xs flex-shrink-0"
+                          style={{backgroundColor: theme === 'dark' ? 'rgba(217, 119, 6, 0.2)' : '#fed7aa', color: '#d97706'}}
+                        >
+                          {eq.cantidad}x
+                        </div>
+                        <p className="text-xs font-semibold flex-1" style={{color: styles.text.primary}}>{eq.modelo}</p>
+                      </div>
+                      {imeis.length > 0 && (
+                        <div className="mt-2 pt-2 border-t" style={{borderColor: styles.input.borderColor}}>
+                          <p
+                            className="text-[10px] font-semibold uppercase tracking-wide mb-1"
+                            style={{color: styles.text.tertiary}}
+                          >
+                            IMEI{imeis.length > 1 ? 's' : ''} ({imeis.length})
+                          </p>
+                          <ul className="space-y-0.5">
+                            {imeis.map((imei, i) => (
+                              <li
+                                key={i}
+                                className="text-[11px] font-mono"
+                                style={{color: styles.text.secondary}}
+                              >
+                                - {imei}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <div
+                  className="flex items-center justify-between pt-2 px-1 border-t"
+                  style={{borderColor: styles.input.borderColor}}
+                >
+                  <p className="text-xs font-medium" style={{color: styles.text.secondary}}>Total de unidades</p>
+                  <p className="text-sm font-bold" style={{color: '#d97706'}}>
+                    {caso.modelosEquipos.reduce((acc, eq) => acc + (Number(eq.cantidad) || 0), 0)}
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* Agente Asignado */}
           <section 

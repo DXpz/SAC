@@ -54,8 +54,15 @@ const BandejaCasos: React.FC = () => {
     const f = searchParams.get('filter');
     const etapa = searchParams.get('etapa');
     if (etapa) setEtapaFilter(etapa);
-    if (f === 'etapas-vencidas' || f === 'vencidos') {
+    if (f === 'etapas-vencidas') {
+      // Casos con etapas vencidas (por etapa, no global).
       setSlaFilter('vencido-etapa');
+    } else if (f === 'vencidos') {
+      // Casos vencidos globalmente (SLA total > 7 dias habiles). Puede incluir
+      // casos abiertos y cerrados (los que se cerraron tarde). Por eso
+      // forzamos showCerrados=true para ver el universo completo.
+      setShowCerrados(true);
+      setSlaFilter('vencido-global');
     } else if (f === 'cerrados') {
       setShowCerrados(true);
       setSlaFilter('all');
@@ -513,6 +520,9 @@ const loadCasos = async () => {
 loadCasosRef.current = loadCasos;
 
 // Helper: exportar los casos filtrados actuales a Excel (XLSX real)
+// Cada modelo de un caso genera UNA FILA SEPARADA. Asi las columnas
+// Modelo / Cantidad / IMEI quedan bien estructuradas. Para casos sin
+// modelos se genera una sola fila con las columnas de equipos vacias.
 const handleExportExcel = () => {
   const currentUser = api.getUser();
   const paisUsuario = currentUser?.pais || '';
@@ -520,11 +530,30 @@ const handleExportExcel = () => {
   const fecha = new Date().toISOString().slice(0, 10);
   const filename = `bandeja_${sufijo}_${paisUsuario || 'todos'}_${fecha}`;
 
+  // Expandir: un caso con N modelos => N filas (una por modelo).
+  // Caso sin modelos => 1 fila con columnas de equipos vacias.
+  const filas: any[] = [];
+  for (const c of filteredCasos) {
+    const modelos: any[] = Array.isArray((c as any).modelosEquipos) ? (c as any).modelosEquipos : [];
+    if (modelos.length === 0) {
+      filas.push({ ...c, _modelo: '', _cantidad: '', _imei: '' });
+    } else {
+      for (const m of modelos) {
+        filas.push({
+          ...c,
+          _modelo: m.modelo || '',
+          _cantidad: m.cantidad != null ? m.cantidad : '',
+          _imei: m.imei || '',
+        });
+      }
+    }
+  }
+
   const columns: ExcelColumn<any>[] = [
     { header: 'ID Caso', value: c => c.ticketNumber || c.case_id || c.idCaso || c.id || '', width: 14 },
     { header: 'Estado', value: c => c.status || c.estado || '', width: 32 },
     { header: 'Prioridad', value: c => c.priority || c.prioridad || '', width: 12 },
-    { header: 'Categoría', value: c => (typeof c.categoria === 'object' ? c.categoria?.categoria : c.categoria) || '', width: 40 },
+    { header: 'Categoría', value: c => (typeof c.categoria === 'object' ? (c.categoria?.nombre || c.categoria?.categoria) : c.categoria) || '', width: 40 },
     { header: 'País', value: c => c.pais || '', width: 14 },
     { header: 'Cliente', value: c => c.clientName || c.cliente?.CardName || '', width: 50 },
     { header: 'ID Cliente', value: c => c.clientId || c.cliente_id || '', width: 12 },
@@ -538,14 +567,17 @@ const handleExportExcel = () => {
     { header: 'SLA Vencido', value: c => c.slaExpired ? 'Sí' : 'No', width: 14 },
     { header: 'Etapas Vencidas', value: c => {
       const etapas: string[] = Array.isArray((c as any).etapasVencidas) ? (c as any).etapasVencidas : [];
-      return etapas.length > 0 ? etapas.join(' | ') : '—';
+      return etapas.length > 0 ? etapas.join(' | ') : '';
     }, width: 50 },
+    { header: 'Modelo', value: c => c._modelo || '', width: 24 },
+    { header: 'Cantidad', value: c => c._cantidad != null && c._cantidad !== '' ? String(c._cantidad) : '', width: 10 },
+    { header: 'IMEI(s)', value: c => c._imei || '', width: 40 },
     { header: 'Días Restantes', value: c => c.diasRestantes != null ? String(c.diasRestantes) : '', width: 14 },
     { header: 'Fecha Creación', value: c => c.fechaCreacionFormateada || c.createdAt || c.fecha_creacion || '', width: 22 },
     { header: 'Fecha Límite SLA', value: c => c.fechaFinSla || c.slaDeadline || '', width: 24 },
     { header: 'Descripción', value: c => c.description || c.descripcion || '', width: 60 },
   ];
-  exportToExcel(filename, filteredCasos, columns);
+  exportToExcel(filename, filas, columns);
 };
 
 // Memoizar filtrado de casos para evitar recálculos innecesarios
@@ -657,7 +689,13 @@ const filteredCasos = useMemo(() => {
 
   // Sincronizar URL con showCerrados para que el Layout muestre el titulo correcto
   // y el menu marque solo "Casos Cerrados" como activo (no ambos a la vez).
+  // NO sobrescribir si el filter es 'vencidos' (que tambien requiere showCerrados=true).
   useEffect(() => {
+    const currentFilter = new URLSearchParams(location.search).get('filter');
+    if (currentFilter === 'vencidos' || currentFilter === 'etapas-vencidas') {
+      // Filtros de la card del panel: respetamos su URL sin pisar.
+      return;
+    }
     if (showCerrados && location.search !== '?filter=cerrados') {
       navigate('/app/casos?filter=cerrados', { replace: true });
     } else if (!showCerrados && location.search === '?filter=cerrados') {

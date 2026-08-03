@@ -12,6 +12,7 @@ import { isClosedCase, getDiasRestantes, isSlaCritical, isSlaAtRisk, isSlaWithin
 import { sapService } from '../services/sapService';
 import { getUserCountry } from '../services/caseService';
 import { getStoredFilters, getDateFiltros, getPaisFromFilters } from '../services/filterService';
+import { useAgentOptions } from '../contexts/AgentOptionsContext';
 import { getTotalSlaDias } from '../utils/slaUtils';
 import { Caso, CaseStatus, Agente, Cliente } from '../types';
 import { STATE_COLORS } from '../constants';
@@ -27,6 +28,9 @@ const SupervisorPanel: React.FC = () => {
   const [criticalCases, setCriticalCases] = useState<Caso[]>([]);
   const [dashboardMetrics, setDashboardMetrics] = useState<any>(null);
   const [agentes, setAgentes] = useState<Agente[]>([]);
+  // Publicar lista de agentes al context global para que el FilterBar del
+  // Layout pueda mostrar el dropdown de agente a la par del calendario.
+  const { setOptions: setAgentOptions } = useAgentOptions();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [loading, setLoading] = useState(true);
   const [periodFilter, setPeriodFilter] = useState<FilterPeriod>('todos');
@@ -247,6 +251,17 @@ const SupervisorPanel: React.FC = () => {
         }
       }
       setAgentes(agentesValidos);
+      // Publicar opciones de agente al context global (para el FilterBar).
+      // Incluye "Todos los agentes" + los agentes activos del pais.
+      setAgentOptions([
+        { value: 'todos', label: 'Todos los agentes' },
+        ...agentesValidos
+          .filter(a => a && (a.idAgente || a.id_agente || a.id) && a.estado?.toUpperCase() === 'ACTIVO')
+          .map(a => ({
+            value: a.idAgente || a.id_agente || a.id,
+            label: a.nombre || a.name || 'Sin nombre'
+          }))
+      ]);
       // Guardar en localStorage para que Layout pueda mostrarlo en el header
       const updateTime = new Date();
       localStorage.setItem('bandeja_last_update', updateTime.toISOString());
@@ -658,63 +673,11 @@ const SupervisorPanel: React.FC = () => {
 
   return (
     <div className="space-y-4 pb-4" style={styles.container}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs">
-          {casosCriticosHoy.length > 0 && (
-            <div key="criticos-alert" className="flex items-center gap-1.5">
-              <AlertCircle className="w-3.5 h-3.5" style={{color: '#c8151b'}} />
-              <span className="text-[10px] font-semibold" style={{color: '#c8151b'}}>
-              {casosCriticosHoy.length} caso{casosCriticosHoy.length !== 1 ? 's' : ''} crítico{casosCriticosHoy.length !== 1 ? 's' : ''} requiere acción
-              </span>
-            </div>
-          )}
-          {slaCambio !== null && slaCambio !== 0 && (
-            <div key="sla-change" className="flex items-center gap-1.5">
-              {slaCambio > 0 ? <TrendingUp className="w-3 h-3" style={{color: '#22c55e'}} /> : <TrendingDown className="w-3 h-3" style={{color: '#f59e0b'}} />}
-              <span className="text-[10px] font-semibold" style={{color: slaCambio > 0 ? '#22c55e' : '#f59e0b'}}>
-              SLA {slaCambio > 0 ? 'mejoró' : 'en riesgo'} {Math.abs(slaCambio)}% vs ayer
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
       <div className="flex flex-wrap items-center gap-3 p-3 rounded-lg border" style={{
         backgroundColor: theme === 'dark' ? '#020617' : '#ffffff',
         borderColor: theme === 'dark' ? 'rgba(148, 163, 184, 0.2)' : 'rgba(148, 163, 184, 0.2)',
         color: theme === 'dark' ? '#f1f5f9' : '#0f172a'
       }}>
-        <select
-          value={agentFilter}
-          onChange={(e) => setAgentFilter(e.target.value)}
-          className="px-2.5 py-1 text-[10px] font-semibold rounded-lg border focus:outline-none focus:ring-2 transition-all"
-          style={{
-            backgroundColor: 'transparent',
-            borderColor: 'rgba(148, 163, 184, 0.3)',
-            color: styles.text.secondary
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = theme === 'dark' ? '#020617' : '#f8fafc';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent';
-          }}
-        >
-          {[
-            { key: 'todos', value: 'todos', label: 'Todos los agentes' },
-            ...(Array.isArray(agentes) ? agentes
-              .filter(agente => agente && (agente.idAgente || agente.id_agente || agente.id) && agente.estado?.toUpperCase() === 'ACTIVO') // Solo activos
-              .map((agente, index) => ({
-              key: agente?.id_agente || agente?.idAgente || agente?.id || `agente-${index}`,
-              value: agente?.id_agente || agente?.idAgente || agente?.id || '',
-              label: agente?.nombre || agente?.name || 'Sin nombre'
-            })) : [])
-          ].map(option => (
-            <option key={option.key} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
         {(periodFilter !== 'hoy' || typeFilter !== 'todos' || agentFilter !== 'todos') && (
           <button
             onClick={() => {

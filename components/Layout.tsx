@@ -26,28 +26,59 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   // Filtros globales persistentes (lectura inicial desde localStorage)
   const storedFilters = ensureDefaultFilters();
   const [paisFilterLocal, setPaisFilterLocal] = useState<string>(storedFilters.paisFilter || 'all');
+  const [fechaInicioLocal, setFechaInicioLocal] = useState<string>(storedFilters.fechaInicio || '');
+  const [fechaFinLocal, setFechaFinLocal] = useState<string>(storedFilters.fechaFin || '');
   const [mesFilterLocal, setMesFilterLocal] = useState<string>(storedFilters.mesFilter || '');
   const [yearFilterLocal, setYearFilterLocal] = useState<string>(storedFilters.yearFilter || '');
 
-  const persistFilters = useCallback((pais: string, mes: string, year: string) => {
-    const filters = { paisFilter: pais, mesFilter: mes, yearFilter: year };
+  // Re-sincronizar los estados locales si los filtros en localStorage cambian
+  // (ej: otro tab, o ensureDefaultFilters migro de defaults antiguos a mes actual)
+  useEffect(() => {
+    const syncFromStorage = () => {
+      const current = getStoredFilters();
+      const newPais = current.paisFilter || 'all';
+      const newMes = current.mesFilter || '';
+      const newYear = current.yearFilter || '';
+      if (newPais !== paisFilterLocal) setPaisFilterLocal(newPais);
+      if (newMes !== mesFilterLocal) setMesFilterLocal(newMes);
+      if (newYear !== yearFilterLocal) setYearFilterLocal(newYear);
+      if ((current.fechaInicio || '') !== fechaInicioLocal) setFechaInicioLocal(current.fechaInicio || '');
+      if ((current.fechaFin || '') !== fechaFinLocal) setFechaFinLocal(current.fechaFin || '');
+    };
+    window.addEventListener('storage', syncFromStorage);
+    // Tambien sincronizar tras el primer render (caso ensureDefaultFilters migra de mount)
+    const timeoutId = setTimeout(syncFromStorage, 50);
+    return () => {
+      window.removeEventListener('storage', syncFromStorage);
+      clearTimeout(timeoutId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const persistFilters = useCallback((pais: string, mes: string, year: string, fechaInicio?: string, fechaFin?: string) => {
+    const filters: any = { paisFilter: pais, mesFilter: mes, yearFilter: year };
+    if (fechaInicio !== undefined) filters.fechaInicio = fechaInicio;
+    if (fechaFin !== undefined) filters.fechaFin = fechaFin;
     setStoredFilters(filters);
   }, []);
 
   const handleSetPaisFilter = (value: string) => {
     setPaisFilterLocal(value);
-    persistFilters(value, mesFilterLocal, yearFilterLocal);
   };
   const handleSetMesFilter = (value: string) => {
     setMesFilterLocal(value);
-    persistFilters(paisFilterLocal, value, yearFilterLocal);
   };
   const handleSetYearFilter = (value: string) => {
     setYearFilterLocal(value);
-    persistFilters(paisFilterLocal, mesFilterLocal, value);
+  };
+  const handleSetFechaInicio = (value: string) => {
+    setFechaInicioLocal(value);
+  };
+  const handleSetFechaFin = (value: string) => {
+    setFechaFinLocal(value);
   };
   const handleApplyFilters = () => {
-    persistFilters(paisFilterLocal, mesFilterLocal, yearFilterLocal);
+    persistFilters(paisFilterLocal, mesFilterLocal, yearFilterLocal, fechaInicioLocal, fechaFinLocal);
     // Dispara evento global para que todas las vistas recarguen datos
     window.dispatchEvent(new CustomEvent('sac-filter-applied'));
   };
@@ -638,6 +669,10 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             setMesFilter={handleSetMesFilter}
             yearFilter={yearFilterLocal}
             setYearFilter={handleSetYearFilter}
+            fechaInicio={fechaInicioLocal}
+            fechaFin={fechaFinLocal}
+            setFechaInicio={handleSetFechaInicio}
+            setFechaFin={handleSetFechaFin}
             theme={theme}
             onApply={handleApplyFilters}
           />

@@ -24,6 +24,7 @@ import Settings from './pages/Settings';
 import AdminBandejaCasos from './pages/AdminBandejaCasos';
 import { api } from './services/api';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { AgentOptionsProvider } from './contexts/AgentOptionsContext';
 
 const App: React.FC = () => {
   // Manejador global de errores no capturados (para evitar errores de extensiones del navegador)
@@ -83,7 +84,8 @@ const App: React.FC = () => {
 
   return (
     <ThemeProvider>
-    <HashRouter>
+      <AgentOptionsProvider>
+      <HashRouter>
       <Routes>
         {/* 
           RUTAS PÚBLICAS
@@ -181,6 +183,7 @@ const App: React.FC = () => {
         <Route path="/" element={<Navigate to="/login" replace />} />
       </Routes>
     </HashRouter>
+    </AgentOptionsProvider>
     </ThemeProvider>
   );
 };

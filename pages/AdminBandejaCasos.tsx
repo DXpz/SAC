@@ -391,7 +391,10 @@ const loadAgentes = async () => {
   };
   loadCasosRef.current = loadCasos;
 
-  // Helper: exportar los casos filtrados actuales a Excel (CSV)
+  // Helper: exportar los casos filtrados actuales a Excel (XLSX real)
+  // Cada modelo de un caso genera UNA FILA SEPARADA. Asi las columnas
+  // Modelo / Cantidad / IMEI quedan bien estructuradas. Para casos sin
+  // modelos se genera una sola fila con las columnas de equipos vacias.
   const handleExportExcel = () => {
     const currentUser = api.getUser();
     const paisUsuario = (currentUser as any)?.pais || '';
@@ -399,11 +402,28 @@ const loadAgentes = async () => {
     const fecha = new Date().toISOString().slice(0, 10);
     const filename = `admin_bandeja_${sufijo}_${paisUsuario || 'todos'}_${fecha}`;
 
+    const filas: any[] = [];
+    for (const c of filtered) {
+      const modelos: any[] = Array.isArray((c as any).modelosEquipos) ? (c as any).modelosEquipos : [];
+      if (modelos.length === 0) {
+        filas.push({ ...c, _modelo: '', _cantidad: '', _imei: '' });
+      } else {
+        for (const m of modelos) {
+          filas.push({
+            ...c,
+            _modelo: m.modelo || '',
+            _cantidad: m.cantidad != null ? m.cantidad : '',
+            _imei: m.imei || '',
+          });
+        }
+      }
+    }
+
     const columns: ExcelColumn<any>[] = [
       { header: 'ID Caso', value: c => c.ticketNumber || c.case_id || c.idCaso || c.id || '', width: 14 },
       { header: 'Estado', value: c => c.status || c.estado || '', width: 32 },
       { header: 'Prioridad', value: c => c.priority || c.prioridad || '', width: 12 },
-      { header: 'Categoría', value: c => (typeof c.categoria === 'object' ? c.categoria?.categoria : c.categoria) || '', width: 40 },
+      { header: 'Categoría', value: c => (typeof c.categoria === 'object' ? (c.categoria?.nombre || c.categoria?.categoria) : c.categoria) || '', width: 40 },
       { header: 'País', value: c => c.pais || '', width: 14 },
       { header: 'Cliente', value: c => c.clientName || c.cliente?.CardName || '', width: 50 },
       { header: 'ID Cliente', value: c => c.clientId || c.cliente_id || '', width: 12 },
@@ -417,14 +437,17 @@ const loadAgentes = async () => {
       { header: 'SLA Vencido', value: c => c.slaExpired ? 'Sí' : 'No', width: 14 },
       { header: 'Etapas Vencidas', value: c => {
         const etapas: string[] = Array.isArray((c as any).etapasVencidas) ? (c as any).etapasVencidas : [];
-        return etapas.length > 0 ? etapas.join(' | ') : '—';
+        return etapas.length > 0 ? etapas.join(' | ') : '';
       }, width: 50 },
+      { header: 'Modelo', value: c => c._modelo || '', width: 24 },
+      { header: 'Cantidad', value: c => c._cantidad != null && c._cantidad !== '' ? String(c._cantidad) : '', width: 10 },
+      { header: 'IMEI(s)', value: c => c._imei || '', width: 40 },
       { header: 'Días Restantes', value: c => c.diasRestantes != null ? String(c.diasRestantes) : '', width: 14 },
       { header: 'Fecha Creación', value: c => c.fechaCreacionFormateada || c.createdAt || c.fecha_creacion || '', width: 22 },
       { header: 'Fecha Límite SLA', value: c => c.fechaFinSla || c.slaDeadline || '', width: 24 },
       { header: 'Descripción', value: c => c.description || c.descripcion || '', width: 60 },
     ];
-    exportToExcel(filename, filtered, columns);
+    exportToExcel(filename, filas, columns);
   };
 
   // Aplicar todos los filtros

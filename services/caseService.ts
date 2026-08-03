@@ -623,6 +623,9 @@ const mapWebhookResponseToCase = (webhookData: any): Case | null => {
       // Lista de etapas donde el caso se ha vencido (persistido en BD).
       // Permite que el pipeline muestre aunque cambie de estado o se finalice.
       etapasVencidas: Array.isArray(caseData.etapasVencidas) ? caseData.etapasVencidas : [],
+      // Modelos de equipos asociados al caso (persistido en BD como JSONB).
+      // Solo presente cuando la categoría requiere listar equipos.
+      modelosEquipos: Array.isArray(caseData.modelosEquipos) ? caseData.modelosEquipos : [],
     };
     
     // Preservar agente_user_id del webhook en el objeto Case para comparación

@@ -28,7 +28,13 @@ export default defineConfig(({ mode }) => {
       resolve: {
         alias: {
           '@': path.resolve(__dirname, '.'),
-        }
+          // Forzar que react-datepicker use la misma instancia de React del proyecto
+          // (sino hay 2 copias y aparece error "Cannot read properties of null").
+          'react': path.resolve(__dirname, 'node_modules/react'),
+          'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
+        },
+        // Optimizar deduplicacion de dependencias
+        dedupe: ['react', 'react-dom'],
       }
     };
 });

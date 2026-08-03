@@ -4,6 +4,12 @@ export type StoredFilters = {
   paisFilter?: string;
   mesFilter?: string;
   yearFilter?: string;
+  // Fechas ISO completas para el date range picker. Si estan vacias,
+  // se usa mesFilter/yearFilter como fallback (compatibilidad).
+  fechaInicio?: string;
+  fechaFin?: string;
+  // Filtro de agente persistido.
+  agentFilter?: string;
 };
 
 export const getStoredFilters = (): StoredFilters => {
@@ -16,21 +22,23 @@ export const getStoredFilters = (): StoredFilters => {
 };
 
 // Inicializa los filtros por defecto si no hay ninguno guardado.
-// Por defecto: SIN filtro de mes (todos los meses). País queda en 'all' para ADMIN_GLOBAL
-// o se asigna según el país del usuario para roles normales.
+// Por defecto: SIN filtro de fecha (muestra TODO el historial). País queda en 'all'
+// para ADMIN_GLOBAL o se asigna según el país del usuario para roles normales.
+// El usuario puede seleccionar un rango de fechas con el calendario.
 export const ensureDefaultFilters = (): StoredFilters => {
   const current = getStoredFilters();
 
-  // Si el usuario YA selecciono filtros explicitos, respetarlos.
+  // Si el usuario YA personalizo cualquier filtro, respetar su eleccion.
   // No migrar automaticamente: la seleccion explicita del usuario siempre gana.
-  if (current.mesFilter || current.yearFilter) return current;
+  if (Object.keys(current).length > 0) return current;
 
   // Si no hay filtros guardados, inicializar con defaults vacios
   // (sin filtro de mes/anio) para que la Bandeja muestre TODOS los casos.
+  // El usuario puede usar el calendario para seleccionar un rango de fechas.
   const defaults: StoredFilters = {
-    paisFilter: current.paisFilter || 'all',
-    mesFilter: '',   // '' = todos los meses (sin filtro)
-    yearFilter: '',  // '' = todos los años (sin filtro)
+    paisFilter: 'all',
+    mesFilter: '',   // '' = sin filtro de fecha
+    yearFilter: '',  // '' = sin filtro de fecha
   };
   localStorage.setItem(FILTERS_KEY, JSON.stringify(defaults));
   return defaults;
@@ -42,10 +50,23 @@ export const setStoredFilters = (filters: StoredFilters) => {
 };
 
 export const getDateFiltros = (filters: StoredFilters) => {
+  // Prioridad: fechaInicio/fechaFin (rangos ISO exactos)
+  if (filters.fechaInicio && filters.fechaFin) {
+    return {
+      fechaInicio: new Date(filters.fechaInicio).toISOString(),
+      fechaFin: new Date(filters.fechaFin + 'T23:59:59.999').toISOString(),
+    };
+  }
+  // Fallback: mesFilter + yearFilter (compatibilidad)
   const { mesFilter, yearFilter } = filters;
-  // Si mesFilter vacio, NO filtrar (mostrar TODOS los meses/años).
-  // Asi 'Todos los meses' ignora el año y muestra todo.
-  if (!mesFilter) return {};
+  if (!mesFilter && !yearFilter) return {};
+  if (!mesFilter && yearFilter) {
+    const y = parseInt(yearFilter);
+    return {
+      fechaInicio: new Date(y, 0, 1).toISOString(),
+      fechaFin: new Date(y, 11, 31, 23, 59, 59, 999).toISOString(),
+    };
+  }
   const y = yearFilter ? parseInt(yearFilter) : new Date().getFullYear();
   const m = parseInt(mesFilter) - 1;
   const inicio = new Date(y, m, 1);

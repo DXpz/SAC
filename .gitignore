@@ -37,3 +37,4 @@ dist-ssr
 .bugster/*/import_tree.json
 .bugster/.sessions/
 
+.env.bak
