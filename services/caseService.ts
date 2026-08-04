@@ -812,7 +812,7 @@ export const createCase = async (caseData: {
   const pais = paisMap[rawPais] || rawPais;
 
   // Enviar al backend con el formato que espera
-  const payload = {
+  const payload: any = {
     pais: pais,
     cliente: {
       cliente_id: caseData.clienteId || 'N/A',
@@ -831,6 +831,22 @@ export const createCase = async (caseData: {
       role: actor.role
     }
   };
+
+  // Modelos de equipos (cuando la categoria es "Ingreso de Equipos a taller", id=67).
+  // El frontend pasa 'modelos' como array de { modelo, cantidad, imei? }.
+  // Solo se envian los que tienen modelo y cantidad > 0.
+  if (Array.isArray(caseData.modelos) && caseData.modelos.length > 0) {
+    const modelosValidos = caseData.modelos
+      .filter(m => m && m.modelo && Number(m.cantidad) > 0)
+      .map(m => ({
+        modelo: String(m.modelo),
+        cantidad: Number(m.cantidad),
+        ...(m.imei && String(m.imei).trim() ? { imei: String(m.imei).trim() } : {}),
+      }));
+    if (modelosValidos.length > 0) {
+      payload.modelos = modelosValidos;
+    }
+  }
 
   const response = await fetch(API_CONFIG.WEBHOOK_CASOS_URL, {
     method: 'POST',
