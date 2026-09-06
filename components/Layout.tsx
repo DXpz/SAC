@@ -378,7 +378,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   };
 
   return (
-    <div className="flex relative" style={{ height: '100vh', overflow: 'hidden' }}>
+    <div className="flex relative" style={{ minHeight: '100vh' }}>
       {/* Área de detección de hover en el borde izquierdo (solo desktop) */}
       {!isMobile && (
         <div
@@ -586,16 +586,15 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       <main 
         className="flex-1 transition-all duration-300 ease-in-out" 
           style={{ 
-          overflow: 'hidden', 
           display: 'flex', 
           flexDirection: 'column', 
-          height: '100vh', 
+          minHeight: '100vh', 
           padding: '1.5rem', 
           backgroundColor: styles.main.backgroundColor,
           marginLeft: isMobile ? '0px' : (sidebarVisible ? '256px' : '0px')
         }}
       >
-        <header className="flex-shrink-0 mb-6 p-4 -mx-6 -mt-6 relative" style={{backgroundColor: styles.header.backgroundColor}}>
+        <header className="flex-shrink-0 mb-6 p-4 -mx-6 -mt-6 sticky top-0 z-10" style={{backgroundColor: styles.header.backgroundColor}}>
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               {/* Botón de menú hamburguesa para móvil */}

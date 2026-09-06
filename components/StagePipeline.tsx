@@ -137,7 +137,7 @@ export const StagePipeline: React.FC<StagePipelineProps> = ({
             const count = counts[key] || 0;
             const hasData = count > 0;
             const colorSet = STAGE_COLORS[idx % STAGE_COLORS.length];
-            const slaDays = isClosedCase({ status: estado.nombre }) ? null : getStageSlaDays(estado.nombre);
+            const slaDays = isClosedCase({ status: estado.nombre }) ? null : getStageSlaDays(estado.nombre, 'main');
             // Altura proporcional: minimo 8% si tiene casos, para que sea visible
             const heightPct = hasData ? Math.max(12, (count / maxCount) * 100) : 0;
 

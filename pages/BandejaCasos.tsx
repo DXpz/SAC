@@ -50,10 +50,12 @@ const BandejaCasos: React.FC = () => {
   // Leer ?filter= de la URL al montar y cuando cambia (deep-link desde cards o menu).
   // Importante: este efecto debe correr tambien cuando el usuario navega entre
   // Bandeja Global y Casos Cerrados, porque el componente NO se re-monta.
+  // FIX: solo setea si el valor realmente cambia, para evitar loop infinito
+  // con el useEffect de navegacion que cambia location.search.
   useEffect(() => {
     const f = searchParams.get('filter');
     const etapa = searchParams.get('etapa');
-    if (etapa) setEtapaFilter(etapa);
+    if (etapa && etapa !== etapaFilter) setEtapaFilter(etapa);
     if (f === 'etapas-vencidas') {
       // Casos con etapas vencidas (por etapa, no global).
       setSlaFilter('vencido-etapa');
@@ -61,17 +63,17 @@ const BandejaCasos: React.FC = () => {
       // Casos vencidos globalmente (SLA total > 7 dias habiles). Puede incluir
       // casos abiertos y cerrados (los que se cerraron tarde). Por eso
       // forzamos showCerrados=true para ver el universo completo.
-      setShowCerrados(true);
-      setSlaFilter('vencido-global');
+      if (!showCerrados) setShowCerrados(true);
+      if (slaFilter !== 'vencido-global') setSlaFilter('vencido-global');
     } else if (f === 'cerrados') {
-      setShowCerrados(true);
-      setSlaFilter('all');
+      if (!showCerrados) setShowCerrados(true);
+      if (slaFilter !== 'all') setSlaFilter('all');
     } else if (f && f.startsWith('estado:')) {
       const estadoNombre = f.substring('estado:'.length);
-      setStatusFilter(estadoNombre);
+      if (estadoNombre !== statusFilter) setStatusFilter(estadoNombre);
     } else {
       // Sin filter ni etapa: Bandeja Global (showCerrados=false).
-      setShowCerrados(false);
+      if (showCerrados) setShowCerrados(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);

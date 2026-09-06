@@ -44,6 +44,7 @@ const CaseDetail: React.FC = () => {
   const [isEstadoFinal, setIsEstadoFinal] = useState(false); // Nuevo estado para detectar si es un estado final
   const [estadoFinalParams, setEstadoFinalParams] = useState<any>(null); // Parámetros del estado final
   const [parametrosEstadoFinal, setParametrosEstadoFinal] = useState<any[]>([]); // Parámetros dinámicos del formulario
+  const [formValues, setFormValues] = useState<any>({}); // Valores actuales del formulario dinámico
 const [requiereEquipo, setRequiereEquipo] = useState(false); // Para Diagnostico
   const [equipoCorrecto, setEquipoCorrecto] = useState(false); // Para Ejecucion
   const [anexosEstadoFinal, setAnexosEstadoFinal] = useState(''); // Campo de anexos para estado final
@@ -1036,8 +1037,8 @@ const [requiereEquipo, setRequiereEquipo] = useState(false); // Para Diagnostico
       }
 
       // Caso especial: Ejecucion/Ejecución con equipoCorrecto
-      // CONCATENAR al comentario del usuario, NO sobrescribirlo
-      if (pendingNewState === 'Ejecucion' || pendingNewState === 'Ejecución') {
+      // SOLO para workflow MAIN - MSO no aplica (no es un caso de equipos físicos)
+      if ((pendingNewState === 'Ejecucion' || pendingNewState === 'Ejecución') && caso?.workflowType !== 'mso') {
         const decisionEquipo = equipoCorrecto
           ? 'Equipo verificado y funciona correctamente'
           : 'Equipo requiere revisión/falla';
@@ -2940,8 +2941,8 @@ const [requiereEquipo, setRequiereEquipo] = useState(false); // Para Diagnostico
                 </div>
               )}
 
-              {/* Si es Ejecucion/Ejecución, mostrar checkbox para validar equipo */}
-              {(pendingNewState === 'Ejecucion' || pendingNewState === 'Ejecución') && (
+              {/* Si es Ejecucion/Ejecución, mostrar checkbox para validar equipo - SOLO para workflow MAIN */}
+              {(pendingNewState === 'Ejecucion' || pendingNewState === 'Ejecución') && caso?.workflowType !== 'mso' && (
                 <div className="border rounded-lg p-4" style={{borderColor: 'rgba(148, 163, 184, 0.3)'}}>
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input

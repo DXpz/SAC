@@ -511,14 +511,16 @@ export const DocumentosPorEtapa: React.FC<DocumentosPorEtapaProps> = ({
                     </p>
                   </div>
                 </div>
-              ) : previewModal.mime_type.startsWith('image/') ? (
+              ) : !previewUrl && previewLoading ? (
+                <p style={{ color: textSecondary }}>Cargando vista previa...</p>
+              ) : previewUrl && previewModal.mime_type.startsWith('image/') ? (
                 <img
                   src={previewUrl}
                   alt={previewModal.filename}
                   className="max-w-full max-h-[80vh] mx-auto block"
                   onError={() => setErrorMessage('No se pudo cargar la imagen')}
                 />
-              ) : previewModal.mime_type === 'application/pdf' ? (
+              ) : previewUrl && previewModal.mime_type === 'application/pdf' ? (
                 <iframe
                   src={previewUrl}
                   title={previewModal.filename}

@@ -626,6 +626,8 @@ const mapWebhookResponseToCase = (webhookData: any): Case | null => {
       // Modelos de equipos asociados al caso (persistido en BD como JSONB).
       // Solo presente cuando la categoría requiere listar equipos.
       modelosEquipos: Array.isArray(caseData.modelosEquipos) ? caseData.modelosEquipos : [],
+      // Workflow del caso: "main" o "mso" (del campo workflow_type del backend)
+      workflowType: caseData.workflow_type || 'main',
     };
     
     // Preservar agente_user_id del webhook en el objeto Case para comparación

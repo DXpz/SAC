@@ -4,6 +4,8 @@ import { api } from '../services/api';
 import { sapService } from '../services/sapService';
 import { getUserCountry } from '../services/caseService';
 import StagePipeline from '../components/StagePipeline';
+import StagePipelineMSO from '../components/StagePipelineMSO';
+import EtapasVencidasPipelineMSO from '../components/EtapasVencidasPipelineMSO';
 import EtapasVencidasCard from '../components/EtapasVencidasCard';
 import EtapasVencidasPipeline from '../components/EtapasVencidasPipeline';
 import CasosVencidosCard from '../components/CasosVencidosCard';
@@ -1475,6 +1477,24 @@ const AdminPanel: React.FC = () => {
         estados={estados}
         navigate={navigate}
       />
+
+      {/* === MSO Workflow: Pipelines separados === */}
+      {dashboardMetrics?.charts?.mso && dashboardMetrics.charts.mso.total > 0 && (
+        <>
+          {/* Pipeline MSO: distribución de casos por etapa (workflow alternativo) */}
+          <StagePipelineMSO
+            casos={casosSeguros?.filter(c => c.workflowType === 'mso') || []}
+            theme={theme}
+          />
+          
+          {/* Etapas Vencidas MSO: solo casos MSO */}
+          <EtapasVencidasPipelineMSO
+            counts={dashboardMetrics?.charts?.mso?.etapasVencidasPorMes || {}}
+            total={Object.values(dashboardMetrics?.charts?.mso?.etapasVencidasPorMes || {}).reduce((a, b) => a + b, 0)}
+            theme={theme}
+          />
+        </>
+      )}
 
       {/* Gráficas Visuales */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

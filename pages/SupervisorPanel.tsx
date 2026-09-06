@@ -2,6 +2,8 @@ import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import StagePipeline from '../components/StagePipeline';
+import StagePipelineMSO from '../components/StagePipelineMSO';
+import EtapasVencidasPipelineMSO from '../components/EtapasVencidasPipelineMSO';
 import EtapasVencidasPipeline from '../components/EtapasVencidasPipeline';
 import CasosVencidosCard from '../components/CasosVencidosCard';
 import CasosCompletadosConSlaVencidoCard from '../components/CasosCompletadosConSlaVencidoCard';
@@ -874,6 +876,21 @@ const SupervisorPanel: React.FC = () => {
           theme={theme}
         />
 
+        {/* === MSO Workflow: Pipelines separados === */}
+        {dashboardMetrics?.charts?.mso && dashboardMetrics.charts.mso.total > 0 && (
+          <>
+            <StagePipelineMSO
+              casos={casos?.filter(c => c.workflowType === 'mso') || []}
+              theme={theme}
+            />
+            <EtapasVencidasPipelineMSO
+              counts={dashboardMetrics?.charts?.mso?.etapasVencidasPorMes || {}}
+              total={Object.values(dashboardMetrics?.charts?.mso?.etapasVencidasPorMes || {}).reduce((a, b) => a + b, 0)}
+              theme={theme}
+            />
+          </>
+        )}
+
         {/* Etapas Vencidas: consume del backend charts.etapasVencidasPorMes */}
         <EtapasVencidasPipeline
           counts={etapasVencidasPorMes}
@@ -1239,7 +1256,7 @@ const SupervisorPanel: React.FC = () => {
                   const cardBorder = styles.card.borderColor;
 
                   return (
-                    <div key={agente.idAgente} className="group p-4 rounded-[12px] transition-all duration-300 border shadow-sm" 
+                    <div key={agente.idAgente || agente.id_agente || agente.id || `agente-${index}`} className="group p-4 rounded-[12px] transition-all duration-300 border shadow-sm" 
                       style={{
                         backgroundColor: cardBg,
                         borderColor: cardBorder,

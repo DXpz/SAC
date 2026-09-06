@@ -1,7 +1,10 @@
 import React from 'react';
-import DatePicker from 'react-datepicker';
+import DatePicker, { registerLocale } from 'react-datepicker';
+import es from 'date-fns/locale/es';
 import 'react-datepicker/dist/react-datepicker.css';
 import { useAgentOptions } from '../contexts/AgentOptionsContext';
+
+registerLocale('es', es);
 
 interface AgentOption {
   value: string;

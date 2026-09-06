@@ -38,3 +38,4 @@ dist-ssr
 .bugster/.sessions/
 
 .env.bak
+.env.bak.qa

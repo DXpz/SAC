@@ -47,9 +47,18 @@ const STAGE_SLA_DAYS: Record<string, number | null> = {
 };
 const ESTADOS_EXCLUIDOS_SLA = ['Finalizado', 'Cerrado', 'Resuelto'];
 
-const getStageSlaDays = (estadoNombre: string | undefined | null): number | null => {
+const getStageSlaDays = (estadoNombre: string | undefined | null, workflowType: 'main' | 'mso' = 'main'): number | null => {
   if (!estadoNombre) return 1;
   if (ESTADOS_EXCLUIDOS_SLA.includes(estadoNombre)) return null;
+  if (workflowType === 'mso') {
+    // MSO: solo 3 etapas
+    const msoMap: Record<string, number | null> = {
+      'Nueva Solicitud': null,
+      'Ejecución': 15,
+      'Finalizado': null
+    };
+    return msoMap[estadoNombre] ?? 1;
+  }
   return STAGE_SLA_DAYS[estadoNombre] ?? 1;
 };
 
@@ -137,7 +146,7 @@ const EtapasVencidasPipeline: React.FC<Props> = ({
             const count = countsNormalized[key] || 0;
             const hasData = count > 0;
             const colorSet = STAGE_COLORS[idx % STAGE_COLORS.length];
-            const slaDays = getStageSlaDays(estado.nombre);
+            const slaDays = getStageSlaDays(estado.nombre, 'main');
             const heightPct = hasData ? Math.max(12, (count / maxCount) * 100) : 0;
 
             return (

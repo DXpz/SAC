@@ -146,6 +146,8 @@ export interface Case {
   estadosFinales?: EstadoFinal[];
   // Modelos de equipos asociados al caso (categorías como Ingreso a Taller).
   modelosEquipos?: { modelo: string; cantidad: number }[];
+  // Workflow al que pertenece el caso: "main" (default) o "mso"
+  workflowType?: string;
 }
 
 // Mantener Caso para compatibilidad con componentes existentes

@@ -73,11 +73,28 @@ export const setStageSlaMap = (map: Record<string, number | null> | null | undef
   }
 };
 
-export const getStageSlaDays = (estadoNombre: string | undefined | null): number | null => {
+export const getStageSlaDays = (
+  estadoNombre: string | undefined | null,
+  workflowType: 'main' | 'mso' = 'main'
+): number | null => {
   if (!estadoNombre) return 1;
-  const sla = activeStageSlaMap[estadoNombre];
+  let sla: number | null | undefined;
+  if (workflowType === 'mso' && MSO_SLA_EMBEDDED[estadoNombre] !== undefined) {
+    sla = MSO_SLA_EMBEDDED[estadoNombre];
+  } else {
+    sla = activeStageSlaMap[estadoNombre];
+  }
   if (sla === undefined) return 1;
   return sla;
+};
+
+const MSO_SLA_EMBEDDED: Record<string, number | null> = {
+  'Nueva solicitud': null,
+  'Nuevo': null,
+  'Nueva Solicitud': null,
+  'Ejecucion': 15,
+  'Ejecución': 15,
+  'Finalizado': null
 };
 
 export const isClosedCase = (caso: any): boolean => {

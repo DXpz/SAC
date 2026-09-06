@@ -10,6 +10,8 @@ import { TrendingUp, Users, Clock, ThumbsUp, ArrowUp, ArrowDown, Info, AlertTria
 import { useTheme } from '../contexts/ThemeContext';
 import LoadingScreen from '../components/LoadingScreen';
 import StagePipeline from '../components/StagePipeline';
+import StagePipelineMSO from '../components/StagePipelineMSO';
+import EtapasVencidasPipelineMSO from '../components/EtapasVencidasPipelineMSO';
 import EtapasVencidasCard from '../components/EtapasVencidasCard';
 import CasosVencidosCard from '../components/CasosVencidosCard';
 import { setStageSlaMap } from '../utils/slaUtils';
@@ -838,6 +840,21 @@ const GerenteDashboard: React.FC = () => {
         onStageClick={(estadoNombre) => navigate('/app/gerencia', { state: { estadoFilter: estadoNombre } })}
         theme={theme}
       />
+
+      {/* === MSO Workflow: Pipelines separados === */}
+      {dashboardMetrics?.charts?.mso && dashboardMetrics.charts.mso.total > 0 && (
+        <>
+          <StagePipelineMSO
+            casos={filteredCasos?.filter(c => c.workflowType === 'mso') || []}
+            theme={theme}
+          />
+          <EtapasVencidasPipelineMSO
+            counts={dashboardMetrics?.charts?.mso?.etapasVencidasPorMes || {}}
+            total={Object.values(dashboardMetrics?.charts?.mso?.etapasVencidasPorMes || {}).reduce((a, b) => a + b, 0)}
+            theme={theme}
+          />
+        </>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-stretch">
