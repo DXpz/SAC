@@ -55,6 +55,12 @@ const BandejaCasos: React.FC = () => {
   useEffect(() => {
     const f = searchParams.get('filter');
     const etapa = searchParams.get('etapa');
+    // Soporta deep-link desde SupervisorPanel/GerenteDashboard/AdminPanel
+    // via navigate('/app/casos', { state: { estadoFilter: 'X' } }).
+    const estadoFilterFromState = (location.state as any)?.estadoFilter;
+    if (estadoFilterFromState && estadoFilterFromState !== statusFilter) {
+      setStatusFilter(estadoFilterFromState);
+    }
     if (etapa && etapa !== etapaFilter) setEtapaFilter(etapa);
     if (f === 'etapas-vencidas') {
       // Casos con etapas vencidas (por etapa, no global).
@@ -76,7 +82,7 @@ const BandejaCasos: React.FC = () => {
       if (showCerrados) setShowCerrados(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.search]);
+  }, [location.search, location.state]);
 
   // Función para normalizar el estado del caso
   const normalizeStatus = (status: string | CaseStatus | undefined): CaseStatus => {

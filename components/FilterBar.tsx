@@ -148,6 +148,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           if (!inicio || !fin) {
             setMesFilter('');
             setYearFilter('');
+            // Limpiar tambien las fechas exactas para que el persistFilters
+            // en Layout envie strings vacios al backend (no filtro de fecha).
+            if (setFechaInicio) setFechaInicio('');
+            if (setFechaFin) setFechaFin('');
             return;
           }
           // Tomamos mes y año del INICIO del rango para el backend.
@@ -233,12 +237,12 @@ const DateRangePicker: React.FC<{
   // State local para preservar el dia exacto que el usuario selecciona.
   const [inicio, setInicio] = React.useState<Date | null>(isoToDate(valueInicio));
   const [fin, setFin] = React.useState<Date | null>(isoToDate(valueFin));
-  // Sincronizar SOLO cuando el value es '' (reset del usuario).
+  // Sincronizar cuando cambia el value desde el padre (storage event, reset, etc).
   React.useEffect(() => {
-    if (!valueInicio) setInicio(null);
+    setInicio(isoToDate(valueInicio));
   }, [valueInicio]);
   React.useEffect(() => {
-    if (!valueFin) setFin(null);
+    setFin(isoToDate(valueFin));
   }, [valueFin]);
 
   // Suma N dias a una fecha.
