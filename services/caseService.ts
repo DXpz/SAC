@@ -628,6 +628,9 @@ const mapWebhookResponseToCase = (webhookData: any): Case | null => {
       modelosEquipos: Array.isArray(caseData.modelosEquipos) ? caseData.modelosEquipos : [],
       // Workflow del caso: "main" o "mso" (del campo workflow_type del backend)
       workflowType: caseData.workflow_type || 'main',
+      // Quien creo el caso (del primer evento del historial). El backend lo calcula
+      // y lo expone como string en /api/casos para mostrarlo en la bandeja.
+      creador: caseData.creador || caseData.creador_user_id || null,
     };
     
     // Preservar agente_user_id del webhook en el objeto Case para comparación
