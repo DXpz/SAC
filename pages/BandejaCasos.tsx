@@ -1151,8 +1151,9 @@ const filteredCasos = useMemo(() => {
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Empresa</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Categoría</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Estado</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '220px', minWidth: '220px'}}>SLA Vencido</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '110px', minWidth: '110px'}}>Fecha</th>
+                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '220px', minWidth: '220px'}}>SLA Vencido</th>
+                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '180px', minWidth: '180px'}}>Creado por</th>
+                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '110px', minWidth: '110px'}}>Fecha</th>
                   <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Acción</th>
                 </tr>
               </thead>
@@ -1357,11 +1358,16 @@ const filteredCasos = useMemo(() => {
                         );
                       })()}
                     </td>
-                    <td className="px-4 py-3" style={{color: styles.text.tertiary}}>
-                      <span className="text-xs">
-                        {caso.fechaCreacionFormateada || (caso.createdAt ? new Date(caso.createdAt).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—')}
-                      </span>
-                    </td>
+                     <td className="px-4 py-3" style={{color: styles.text.tertiary}}>
+                       <span className="text-xs">
+                         {caso.creador || '—'}
+                       </span>
+                     </td>
+                     <td className="px-4 py-3" style={{color: styles.text.tertiary}}>
+                       <span className="text-xs">
+                         {caso.fechaCreacionFormateada || (caso.createdAt ? new Date(caso.createdAt).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—')}
+                       </span>
+                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end">
                         <div 

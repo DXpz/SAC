@@ -128,6 +128,7 @@ export interface Case {
   fechaFinSla?: string; // Fecha límite SLA directamente del backend
   fechaCreacionFormateada?: string; // Fecha formateada en timezone local desde backend
   slaDias?: number; // Días SLA de la categoría (viene del backend)
+  creador?: string; // Quien creó el caso (del primer evento del historial)
   diasRestantes?: number; // Días hábiles restantes para SLA
   businessHoursRemaining?: number;
   history?: HistorialEntry[] | any[]; // Compatibilidad con formato anterior
