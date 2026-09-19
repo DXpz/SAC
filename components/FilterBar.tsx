@@ -97,6 +97,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       if (setFechaFin) setFechaFin('');
       setMesFilter('');
       setYearFilter('');
+      setAgentLocal('todos');
     };
     window.addEventListener('sac-filters-reset', handler);
     return () => window.removeEventListener('sac-filters-reset', handler);
