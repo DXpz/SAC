@@ -78,6 +78,11 @@ const BandejaCasos: React.FC = () => {
       const estadoNombre = f.substring('estado:'.length);
       if (estadoNombre !== statusFilter) setStatusFilter(estadoNombre);
     } else {
+      // Sin filter URL: sincronizar showCerrados con la URL actual.
+      // Si showCerrados=true pero la URL no tiene ?filter=cerrados (porque navegamos
+      // desde Bandeja de Finalizados de vuelta al menu), NO tocar showCerrados.
+      // Si showCerrados=false y la URL tiene ?filter=cerrados, dejarlo asi
+      // (la propagacion se hace via setShowCerrados en la rama 'f==="cerrados"').
       // Sin filter ni etapa: Bandeja Global (showCerrados=false).
       if (showCerrados) setShowCerrados(false);
     }
@@ -690,10 +695,12 @@ const filteredCasos = useMemo(() => {
     return result;
   }, [casos, clientes, categorias, searchTerm, statusFilter, categoriaFilter, agenteFilter, slaFilter, etapaFilter, userCountry, isEstadoFinal]);
 
-  // Recargar casos cuando cambia showCerrados (menu 'Casos Cerrados')
+  // Recargar casos cuando cambia showCerrados (menu 'Casos Cerrados').
+  // Tambien recargar cuando cambia el filter URL (?filter=cerrados) para
+  // soportar deep-link desde el menu de navegacion.
   useEffect(() => {
     loadCasosRef.current();
-  }, [showCerrados]);
+  }, [showCerrados, searchParams.get('filter')]);
 
   // Sincronizar URL con showCerrados para que el Layout muestre el titulo correcto
   // y el menu marque solo "Casos Cerrados" como activo (no ambos a la vez).

@@ -686,6 +686,20 @@ const SupervisorPanel: React.FC = () => {
               setPeriodFilter('hoy');
               setTypeFilter('todos');
               setAgentFilter('todos');
+              // Tambien limpiar los filtros de fecha (mesFilter/yearFilter/fechaInicio/fechaFin)
+              // que estan en el FilterBar global via localStorage.
+              const current = JSON.parse(localStorage.getItem('sac_filters') || '{}');
+              const now = new Date();
+              const mes = String(now.getMonth() + 1).padStart(2, '0');
+              const anio = String(now.getFullYear());
+              localStorage.setItem('sac_filters', JSON.stringify({
+                ...current,
+                mesFilter: mes,
+                yearFilter: anio,
+                fechaInicio: '',
+                fechaFin: '',
+              }));
+              window.dispatchEvent(new CustomEvent('sac-filter-applied'));
             }}
             className="ml-auto px-2.5 py-1 text-[10px] font-semibold flex items-center gap-1.5 transition-colors"
             style={{color: styles.text.tertiary}}
