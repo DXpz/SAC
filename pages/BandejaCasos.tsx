@@ -1611,12 +1611,14 @@ const filteredCasos = useMemo(() => {
       )}
 
       {/* Controles de paginación */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between px-2 py-3 rounded-xl border" style={{...styles.card}}>
-          <p className="text-xs font-medium" style={{color: styles.text.tertiary}}>
-            Mostrando {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filteredCasos.length)} de {filteredCasos.length} casos
-          </p>
-          <div className="flex items-center gap-1">
+      <div className="flex items-center justify-between px-2 py-3 rounded-xl border" style={{...styles.card}}>
+        <p className="text-xs font-medium" style={{color: styles.text.tertiary}}>
+          {totalPages > 1
+            ? <>Mostrando {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filteredCasos.length)} de {filteredCasos.length} casos</>
+            : <>{filteredCasos.length} {filteredCasos.length === 1 ? 'caso' : 'casos'}</>
+          }
+        </p>
+        {totalPages > 1 && (<div className="flex items-center gap-1">
             <button
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage === 1}
@@ -1668,11 +1670,11 @@ const filteredCasos = useMemo(() => {
             >
               Siguiente →
             </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+           </div>
+         )}
+       </div>
+     </div>
+   );
 };
 
 export default BandejaCasos;
