@@ -32,13 +32,17 @@ export const ensureDefaultFilters = (): StoredFilters => {
   // No migrar automaticamente: la seleccion explicita del usuario siempre gana.
   if (Object.keys(current).length > 0) return current;
 
-  // Si no hay filtros guardados, inicializar con defaults vacios
-  // (sin filtro de mes/anio) para que la Bandeja muestre TODOS los casos.
-  // El usuario puede usar el calendario para seleccionar un rango de fechas.
+  // Si no hay filtros guardados, inicializar con el MES ACTUAL como default
+  // (del 01 al 30/31 segun corresponda). Asi el usuario ve al entrar solo
+  // los casos creados este mes, sin tener que configurar nada.
+  // El puede usar el calendario para cambiar el rango manualmente.
+  const now = new Date();
+  const mes = String(now.getMonth() + 1).padStart(2, '0'); // 01-12
+  const anio = String(now.getFullYear());
   const defaults: StoredFilters = {
     paisFilter: 'all',
-    mesFilter: '',   // '' = sin filtro de fecha
-    yearFilter: '',  // '' = sin filtro de fecha
+    mesFilter: mes,
+    yearFilter: anio,
   };
   localStorage.setItem(FILTERS_KEY, JSON.stringify(defaults));
   return defaults;
