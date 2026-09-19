@@ -686,8 +686,9 @@ const SupervisorPanel: React.FC = () => {
               setPeriodFilter('hoy');
               setTypeFilter('todos');
               setAgentFilter('todos');
-              // Tambien limpiar los filtros de fecha (mesFilter/yearFilter/fechaInicio/fechaFin)
-              // que estan en el FilterBar global via localStorage.
+              // Limpiar los inputs de fecha del FilterBar (que es independiente del storage)
+              window.dispatchEvent(new CustomEvent('sac-filters-reset'));
+              // Tambien limpiar el storage para que el backend reciba filtros vacios
               const current = JSON.parse(localStorage.getItem('sac_filters') || '{}');
               const now = new Date();
               const mes = String(now.getMonth() + 1).padStart(2, '0');

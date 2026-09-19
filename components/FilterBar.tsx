@@ -89,6 +89,19 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     } catch { return 'todos'; }
   });
 
+  // Escuchar evento global de "reset" para limpiar todos los inputs del FilterBar.
+  // Disparado por el boton "Limpiar" del SupervisorPanel.
+  React.useEffect(() => {
+    const handler = () => {
+      if (setFechaInicio) setFechaInicio('');
+      if (setFechaFin) setFechaFin('');
+      setMesFilter('');
+      setYearFilter('');
+    };
+    window.addEventListener('sac-filters-reset', handler);
+    return () => window.removeEventListener('sac-filters-reset', handler);
+  }, [setFechaInicio, setFechaFin, setMesFilter, setYearFilter]);
+
   const handleAgentChange = (value: string) => {
     setAgentLocal(value);
     // Persistir
