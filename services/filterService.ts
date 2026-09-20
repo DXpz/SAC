@@ -55,10 +55,18 @@ export const setStoredFilters = (filters: StoredFilters) => {
 
 export const getDateFiltros = (filters: StoredFilters) => {
   // Prioridad: fechaInicio/fechaFin (rangos ISO exactos)
+  // Importante: parsear 'YYYY-MM-DD' como FECHA LOCAL (no UTC), porque si
+  // usamos new Date('2026-08-01') JS lo interpreta como UTC midnight,
+  // lo cual causa desfase de timezone en zonas CST (UTC+8) y excluye casos
+  // creados después de la medianoche local del día seleccionado.
   if (filters.fechaInicio && filters.fechaFin) {
+    const [yi, mi, di] = filters.fechaInicio.split('-').map(Number);
+    const [yf, mf, df] = filters.fechaFin.split('-').map(Number);
+    const inicio = new Date(yi, mi - 1, di, 0, 0, 0, 0);
+    const fin = new Date(yf, mf - 1, df, 23, 59, 59, 999);
     return {
-      fechaInicio: new Date(filters.fechaInicio).toISOString(),
-      fechaFin: new Date(filters.fechaFin + 'T23:59:59.999').toISOString(),
+      fechaInicio: inicio.toISOString(),
+      fechaFin: fin.toISOString(),
     };
   }
   // Fallback: mesFilter + yearFilter (compatibilidad)
