@@ -69,6 +69,9 @@ const BandejaCasos: React.FC = () => {
     if (etapa && etapa !== etapaFilter) setEtapaFilter(etapa);
     if (f === 'etapas-vencidas') {
       // Casos con etapas vencidas (por etapa, no global).
+      // FIX 2026-09-21: incluir casos cerrados para que se vean los que se
+      // cerraron despues de vencer su SLA (comun en el pipeline).
+      if (!showCerrados) setShowCerrados(true);
       setSlaFilter('vencido-etapa');
     } else if (f === 'vencidos') {
       // Casos vencidos globalmente (SLA total > 7 dias habiles). Puede incluir
