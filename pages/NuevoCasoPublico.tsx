@@ -218,8 +218,9 @@ const NuevoCasoPublico: React.FC = () => {
     if (!form.telefono.trim()) errs.push('Ingresa un teléfono');
     if (!form.email.trim()) errs.push('Ingresa un email');
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) errs.push('El email no es válido');
-    if (form.emailNotificacion.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.emailNotificacion.trim())) {
-      errs.push('El email de notificaciones no es válido');
+    if (!form.emailNotificacion.trim()) errs.push('Ingresa el email del solicitante');
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.emailNotificacion.trim())) {
+      errs.push('El email del solicitante no es válido');
     }
     if (!form.canalContacto) errs.push('Selecciona el medio de contacto y notificación');
     return errs;
@@ -798,14 +799,14 @@ const NuevoCasoPublico: React.FC = () => {
               {/* Email de notificaciones (opcional) */}
               <div>
                 <label className="block text-xs font-semibold mb-1.5" style={{ color: styles.text.secondary }}>
-                  Email para notificaciones
-                  <span className="ml-1 text-xs font-normal" style={{ color: styles.text.tertiary }}>(opcional)</span>
+                  Email del solicitante <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="email"
+                  required
                   value={form.emailNotificacion}
                   onChange={(e) => setForm(f => ({ ...f, emailNotificacion: e.target.value }))}
-                  placeholder="recibe-avisos@ejemplo.com"
+                  placeholder="email-del-solicitante@ejemplo.com"
                   className={inputBaseClass}
                   style={styles.input}
                 />

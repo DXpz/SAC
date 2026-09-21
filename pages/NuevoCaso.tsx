@@ -388,9 +388,13 @@ const NuevoCaso: React.FC = () => {
       setToast({ message: 'Por favor, ingresa un email válido', type: 'warning' });
       return;
     }
-    // Email de notificaciones es opcional pero si está, debe ser válido
-    if (newCase.emailNotificacion && newCase.emailNotificacion.trim() && !emailRegex.test(newCase.emailNotificacion.trim())) {
-      setToast({ message: 'El email para notificaciones no es válido', type: 'warning' });
+    // Email del solicitante es obligatorio y debe ser válido
+    if (!newCase.emailNotificacion || !newCase.emailNotificacion.trim()) {
+      setToast({ message: 'Por favor, ingresa el email del solicitante', type: 'warning' });
+      return;
+    }
+    if (!emailRegex.test(newCase.emailNotificacion.trim())) {
+      setToast({ message: 'El email del solicitante no es válido', type: 'warning' });
       return;
     }
 
@@ -503,9 +507,18 @@ const NuevoCaso: React.FC = () => {
           </button>
         </div>
 
-        {/* Formulario */}
-        <div className="rounded-3xl shadow-xl border overflow-hidden" style={{...styles.card, boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'}}>
-          <form onSubmit={handleCreateCase} className="p-6">
+        {/* Formulario. Contenedor con scroll INTERNO para que cuando el form
+            exceda el alto del viewport, se scrollee el form (no el fondo del Layout).
+            Asi el boton "Registrar Caso" queda accesible sin perder contexto. */}
+        <div
+          className="rounded-3xl shadow-xl border flex flex-col"
+          style={{
+            ...styles.card,
+            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
+            maxHeight: 'calc(100vh - 110px)'
+          }}
+        >
+          <form onSubmit={handleCreateCase} className="p-6 flex-1 overflow-y-auto">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Columna Izquierda */}
               <div className="space-y-5">
@@ -737,12 +750,12 @@ const NuevoCaso: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold tracking-normal mb-1.5" style={{color: styles.text.secondary}}>
-                    Email para notificaciones
-                    <span className="ml-1 font-normal opacity-70">(opcional)</span>
+                    Email del solicitante <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="email"
-                    placeholder="recibe-avisos@ejemplo.com"
+                    required
+                    placeholder="email-del-solicitante@ejemplo.com"
                     value={newCase.emailNotificacion}
                     onChange={e => setNewCase({...newCase, emailNotificacion: e.target.value})}
                     className="w-full px-3 py-2.5 border rounded-xl outline-none focus:ring-4 transition-all font-medium text-xs shadow-sm hover:shadow-md"
@@ -1064,9 +1077,9 @@ const NuevoCaso: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider mb-1.5" style={{color: styles.text.secondary}}>Descripción <span className="text-red-500">*</span></label>
-                  <textarea 
-                    required 
-                    rows={12}
+                  <textarea
+                    required
+                    rows={5}
                     className="w-full px-3 py-2.5 border rounded-xl outline-none focus:ring-4 transition-all font-medium text-xs resize-none shadow-sm hover:shadow-md"
                     style={{
                       ...styles.input
@@ -1091,8 +1104,8 @@ const NuevoCaso: React.FC = () => {
 
             {/* Botones de acción */}
             <div className="mt-5 pt-4 border-t flex gap-3" style={{borderColor: 'rgba(148, 163, 184, 0.2)'}}>
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => navigate('/app/casos')}
                 className="flex-1 py-2 text-xs font-bold rounded-lg transition-all border-2 shadow-sm hover:shadow-md"
                 style={{
