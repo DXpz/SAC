@@ -60,6 +60,11 @@ const BandejaCasos: React.FC = () => {
     const estadoFilterFromState = (location.state as any)?.estadoFilter;
     if (estadoFilterFromState && estadoFilterFromState !== statusFilter) {
       setStatusFilter(estadoFilterFromState);
+      // Si el estado es final (Cerrado/Resuelto/Finalizado), los casos
+      // viven en la vista de "Casos Cerrados". Si no activamos
+      // showCerrados, el filtro no muestra nada.
+      const isFinalState = /cerrado|resuelto|finalizado/i.test(estadoFilterFromState);
+      if (isFinalState && !showCerrados) setShowCerrados(true);
     }
     if (etapa && etapa !== etapaFilter) setEtapaFilter(etapa);
     if (f === 'etapas-vencidas') {
