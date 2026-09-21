@@ -869,10 +869,6 @@ const NuevoCasoPublico: React.FC = () => {
           </div>
         </form>
       </div>
-
-      <p className="text-xs text-center mt-6" style={{ color: styles.text.tertiary }}>
-        Al enviar este formulario, aceptas que tu información sea procesada para atender tu solicitud.
-      </p>
     </div>
   );
 };
