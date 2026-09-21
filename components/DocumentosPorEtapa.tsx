@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { Upload, X, FileText, Image as ImageIcon, Download, Trash2, FileIcon, Loader2, Clock, ChevronDown, ChevronUp, Eye, AlertTriangle } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Upload, X, FileText, Image as ImageIcon, Download, Trash2, FileIcon, Loader2, Clock, ChevronDown, ChevronUp, Eye, AlertTriangle, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { api } from '../services/api';
 import { API_CONFIG } from '../config';
 
@@ -459,91 +460,23 @@ export const DocumentosPorEtapa: React.FC<DocumentosPorEtapaProps> = ({
         </div>
       )}
 
-      {/* Modal: Vista previa */}
-      {previewModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: 'rgba(0,0,0,0.7)' }}
-          onClick={() => setPreviewModal(null)}
-        >
-          <div
-            className="rounded-2xl shadow-2xl max-w-5xl w-full max-h-[90vh] overflow-hidden flex flex-col"
-            style={{ backgroundColor: cardBg }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="flex items-center justify-between p-4 border-b"
-              style={{ borderColor: cardBorder }}
-            >
-              <div>
-                <h3 className="text-base font-bold" style={{ color: textPrimary }}>
-                  {previewModal.filename}
-                </h3>
-                <p className="text-xs mt-0.5" style={{ color: textSecondary }}>
-                  {formatBytes(previewModal.size_bytes)} · {previewModal.mime_type}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleDownload(previewModal)}
-                  className="px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5"
-                  style={{ backgroundColor: '#3b82f6', color: '#fff' }}
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Descargar
-                </button>
-                <button
-                  onClick={() => setPreviewModal(null)}
-                  className="p-2 rounded-md"
-                  style={{ color: textSecondary }}
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-            <div className="flex-1 overflow-auto" style={{ backgroundColor: isDark ? '#020617' : '#f1f5f9', minHeight: '400px' }}>
-              {previewLoading ? (
-                <div className="flex items-center justify-center h-full">
-                  <div className="text-center">
-                    <Loader2 className="w-8 h-8 mx-auto mb-2 animate-spin" style={{ color: '#3b82f6' }} />
-                    <p className="text-sm font-medium" style={{ color: textSecondary }}>
-                      Cargando vista previa...
-                    </p>
-                  </div>
-                </div>
-              ) : !previewUrl && previewLoading ? (
-                <p style={{ color: textSecondary }}>Cargando vista previa...</p>
-              ) : previewUrl && previewModal.mime_type.startsWith('image/') ? (
-                <img
-                  src={previewUrl}
-                  alt={previewModal.filename}
-                  className="max-w-full max-h-[80vh] mx-auto block"
-                  onError={() => setErrorMessage('No se pudo cargar la imagen')}
-                />
-              ) : previewUrl && previewModal.mime_type === 'application/pdf' ? (
-                <iframe
-                  src={previewUrl}
-                  title={previewModal.filename}
-                  className="w-full"
-                  style={{ height: 'calc(90vh - 80px)', minHeight: '600px', border: 'none' }}
-                  onError={() => setErrorMessage('No se pudo cargar el PDF')}
-                />
-              ) : (
-                <div className="p-8 text-center">
-                  <FileText className="w-12 h-12 mx-auto mb-3" style={{ color: textSecondary }} />
-                  <p style={{ color: textPrimary }}>Vista previa no disponible para este tipo</p>
-                  <button
-                    onClick={() => handleDownload(previewModal)}
-                    className="mt-3 px-4 py-2 rounded-md text-sm font-semibold"
-                    style={{ backgroundColor: '#3b82f6', color: '#fff' }}
-                  >
-                    Descargar para ver
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+      {/* Modal: Vista previa. Renderizado via Portal en document.body para escapar
+          del stacking context del Layout (que tiene overflow:auto y rompe position:fixed). */}
+      {previewModal && createPortal(
+        <PreviewModal
+          doc={previewModal}
+          previewUrl={previewUrl}
+          previewLoading={previewLoading}
+          isDark={isDark}
+          cardBg={cardBg}
+          cardBorder={cardBorder}
+          textPrimary={textPrimary}
+          textSecondary={textSecondary}
+          onClose={() => setPreviewModal(null)}
+          onDownload={() => handleDownload(previewModal)}
+          onError={() => setErrorMessage('No se pudo cargar el documento')}
+        />,
+        document.body
       )}
 
       {/* Modal: Confirmar eliminacion */}
@@ -659,6 +592,269 @@ export const DocumentosPorEtapa: React.FC<DocumentosPorEtapaProps> = ({
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+// ============================================
+// PreviewModal
+// Modal de pantalla completa con zoom para vista previa.
+// Renderizado via Portal en document.body para escapar del stacking context
+// del Layout (que tiene overflow:auto, lo que rompe position:fixed).
+// ============================================
+interface PreviewModalProps {
+  doc: any;
+  previewUrl: string;
+  previewLoading: boolean;
+  isDark: boolean;
+  cardBg: string;
+  cardBorder: string;
+  textPrimary: string;
+  textSecondary: string;
+  onClose: () => void;
+  onDownload: () => void;
+  onError: () => void;
+}
+
+const PreviewModal: React.FC<PreviewModalProps> = ({
+  doc,
+  previewUrl,
+  previewLoading,
+  isDark,
+  cardBg,
+  cardBorder,
+  textPrimary,
+  textSecondary,
+  onClose,
+  onDownload,
+  onError
+}) => {
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const dragStart = useRef({ x: 0, y: 0 });
+
+  // Cerrar con tecla Escape
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === '+' || e.key === '=') setZoom(z => Math.min(z + 0.25, 5));
+      if (e.key === '-') setZoom(z => Math.max(z - 0.25, 0.25));
+      if (e.key === '0') { setZoom(1); setPan({ x: 0, y: 0 }); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  // Reset al cambiar doc
+  useEffect(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }, [doc?.id]);
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    setZoom(z => Math.max(0.25, Math.min(5, z + delta)));
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (zoom <= 1) return;
+    setDragging(true);
+    dragStart.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!dragging) return;
+    setPan({ x: e.clientX - dragStart.current.x, y: e.clientY - dragStart.current.y });
+  };
+
+  const handleMouseUp = () => setDragging(false);
+
+  const resetZoom = () => { setZoom(1); setPan({ x: 0, y: 0 }); };
+
+  const isImage = doc.mime_type.startsWith('image/');
+  const isPdf = doc.mime_type === 'application/pdf';
+
+  return (
+    <div
+      className="fixed inset-0 z-[9999] flex flex-col"
+      style={{ backgroundColor: 'rgba(0, 0, 0, 0.95)' }}
+      onClick={onClose}
+    >
+      {/* Header con titulo, info y acciones */}
+      <div
+        className="flex items-center justify-between px-6 py-3 flex-shrink-0 border-b"
+        style={{
+          backgroundColor: isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+          borderColor: cardBorder,
+          backdropFilter: 'blur(12px)'
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div
+            className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+            style={{ backgroundColor: isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.1)' }}
+          >
+            {isImage ? <ImageIcon className="w-5 h-5" style={{ color: '#3b82f6' }} /> :
+             isPdf ? <FileText className="w-5 h-5" style={{ color: '#ef4444' }} /> :
+             <FileText className="w-5 h-5" style={{ color: '#94a3b8' }} />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-bold truncate" style={{ color: textPrimary }}>
+              {doc.filename}
+            </h2>
+            <p className="text-xs" style={{ color: textSecondary }}>
+              {doc.etapa_origen || ''} · {doc.mime_type}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {/* Controles de zoom (solo imagen) */}
+          {isImage && previewUrl && (
+            <>
+              <div
+                className="flex items-center gap-1 px-2 py-1 rounded-md"
+                style={{ backgroundColor: isDark ? 'rgba(30, 41, 59, 0.6)' : 'rgba(241, 245, 249, 0.8)' }}
+              >
+                <button
+                  onClick={(e) => { e.stopPropagation(); setZoom(z => Math.max(0.25, z - 0.25)); }}
+                  className="p-1 rounded hover:bg-slate-700/30 transition-colors"
+                  title="Reducir (-)"
+                  style={{ color: textSecondary }}
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <span className="text-xs font-semibold min-w-[3rem] text-center" style={{ color: textPrimary }}>
+                  {Math.round(zoom * 100)}%
+                </span>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setZoom(z => Math.min(5, z + 0.25)); }}
+                  className="p-1 rounded hover:bg-slate-700/30 transition-colors"
+                  title="Aumentar (+)"
+                  style={{ color: textSecondary }}
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); resetZoom(); }}
+                  className="p-1 rounded hover:bg-slate-700/30 transition-colors"
+                  title="Restablecer (0)"
+                  style={{ color: textSecondary }}
+                >
+                  <Maximize2 className="w-4 h-4" />
+                </button>
+              </div>
+            </>
+          )}
+
+          <button
+            onClick={(e) => { e.stopPropagation(); onDownload(); }}
+            className="px-3 py-2 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all hover:opacity-90"
+            style={{ backgroundColor: '#3b82f6', color: '#fff' }}
+          >
+            <Download className="w-3.5 h-3.5" />
+            Descargar
+          </button>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-md transition-all hover:bg-red-500/10"
+            style={{ color: textSecondary }}
+            title="Cerrar (Esc)"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Contenido del preview */}
+      <div
+        className="flex-1 overflow-hidden flex items-center justify-center"
+        style={{ backgroundColor: isDark ? '#020617' : '#f1f5f9' }}
+        onWheel={handleWheel}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+      >
+        {previewLoading ? (
+          <div className="flex flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
+            <Loader2 className="w-12 h-12 animate-spin" style={{ color: '#3b82f6' }} />
+            <p className="text-sm font-medium" style={{ color: textPrimary }}>
+              Cargando vista previa...
+            </p>
+          </div>
+        ) : previewUrl && isImage ? (
+          <img
+            src={previewUrl}
+            alt={doc.filename}
+            className="block select-none"
+            style={{
+              maxWidth: zoom <= 1 ? '100%' : 'none',
+              maxHeight: zoom <= 1 ? '100%' : 'none',
+              width: 'auto',
+              height: 'auto',
+              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+              transition: dragging ? 'none' : 'transform 0.15s ease-out',
+              cursor: zoom > 1 ? (dragging ? 'grabbing' : 'grab') : 'default'
+            }}
+            draggable={false}
+            onError={onError}
+            onClick={(e) => e.stopPropagation()}
+          />
+        ) : previewUrl && isPdf ? (
+          <iframe
+            src={previewUrl}
+            title={doc.filename}
+            className="w-full h-full"
+            style={{ border: 'none', backgroundColor: '#fff' }}
+            onError={onError}
+            onClick={(e) => e.stopPropagation()}
+          />
+        ) : (
+          <div
+            className="flex flex-col items-center gap-4 p-8 rounded-2xl"
+            style={{ backgroundColor: cardBg }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <FileText className="w-16 h-16" style={{ color: textSecondary }} />
+            <div className="text-center">
+              <p className="text-base font-bold mb-1" style={{ color: textPrimary }}>
+                Vista previa no disponible
+              </p>
+              <p className="text-sm" style={{ color: textSecondary }}>
+                El tipo de archivo {doc.mime_type} no se puede previsualizar
+              </p>
+            </div>
+            <button
+              onClick={onDownload}
+              className="px-4 py-2 rounded-md text-sm font-semibold flex items-center gap-2 transition-all hover:opacity-90"
+              style={{ backgroundColor: '#3b82f6', color: '#fff' }}
+            >
+              <Download className="w-4 h-4" />
+              Descargar para ver
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Footer con info */}
+      <div
+        className="px-6 py-2 text-xs flex items-center justify-between flex-shrink-0 border-t"
+        style={{
+          backgroundColor: isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+          borderColor: cardBorder,
+          color: textSecondary
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span>ESC para cerrar</span>
+        {isImage && previewUrl && (
+          <span>Usa la rueda del mouse o +/- para zoom · Arrastra para mover</span>
+        )}
+      </div>
     </div>
   );
 };
