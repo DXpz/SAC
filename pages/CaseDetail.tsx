@@ -2828,19 +2828,20 @@ const [requiereEquipo, setRequiereEquipo] = useState(false); // Para Diagnostico
 
       {/* Modal Unificado de Justificación */}
       {showJustificationModal && pendingNewState && (
-        <div 
-          className="fixed inset-0 backdrop-blur-sm flex items-center justify-center p-4 z-50" 
+        <div
+          className="fixed inset-0 backdrop-blur-sm flex items-center justify-center p-4 z-50"
           style={{
             backgroundColor: styles.modal.overlay,
             animation: 'fadeIn 0.2s ease-out'
           }}
         >
-          <div 
-            className="rounded-xl w-full max-w-sm overflow-hidden shadow-2xl border" 
+          <div
+            className="rounded-xl w-full max-w-sm overflow-hidden shadow-2xl border flex flex-col"
             style={{
-              ...styles.modal, 
+              ...styles.modal,
               borderColor: styles.card.borderColor,
-              animation: 'fadeInSlide 0.3s ease-out'
+              animation: 'fadeInSlide 0.3s ease-out',
+              maxHeight: 'calc(100vh - 2rem)'
             }}
           >
             <div className="p-4 border-b flex justify-between items-center" style={{borderColor: styles.cardHeader.borderColor}}>
@@ -2876,7 +2877,7 @@ const [requiereEquipo, setRequiereEquipo] = useState(false); // Para Diagnostico
                 <X className="w-4 h-4"/>
               </button>
             </div>
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 overflow-y-auto flex-1">
               <p className="text-xs font-medium leading-relaxed" style={{color: styles.text.tertiary}}>
                 Se cambiará el estado del caso de <strong>{caso?.estado || caso?.status || 'Nuevo'}</strong> a <strong>{pendingNewState}</strong>.
               </p>
