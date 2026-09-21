@@ -84,12 +84,12 @@ const BandejaCasos: React.FC = () => {
       if (estadoNombre !== statusFilter) setStatusFilter(estadoNombre);
     } else {
       // Sin filter URL: sincronizar showCerrados con la URL actual.
-      // Si showCerrados=true pero la URL no tiene ?filter=cerrados (porque navegamos
-      // desde Bandeja de Finalizados de vuelta al menu), NO tocar showCerrados.
-      // Si showCerrados=false y la URL tiene ?filter=cerrados, dejarlo asi
-      // (la propagacion se hace via setShowCerrados en la rama 'f==="cerrados"').
-      // Sin filter ni etapa: Bandeja Global (showCerrados=false).
-      if (showCerrados) setShowCerrados(false);
+      // FIX 2026-09-21: antes hacia setShowCerrados(false) aca, lo que causaba
+      // un loop infinito con el Effect 2 que navega a /app/casos cuando
+      // showCerrados=false y location.search='?filter=cerrados'. Al quitar
+      // el set, la sincronizacion queda a cargo SOLO del Effect 2.
+      // Sin filter ni etapa: Bandeja Global. NO modificar showCerrados aqui
+      // para evitar el loop.
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search, location.state]);
