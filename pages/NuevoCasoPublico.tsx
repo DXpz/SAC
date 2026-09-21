@@ -94,6 +94,10 @@ const NuevoCasoPublico: React.FC = () => {
   const debouncedSearchTerm = useDebounce(clienteSearchTerm, 300);
 
   const [submitting, setSubmitting] = useState(false);
+  // Lock sincronico contra doble-click. useState NO protege contra clicks
+  // consecutivos porque setSubmitting(true) tarda en propagarse al DOM;
+  // useRef cambia al instante y bloquea el segundo handler antes de fetch.
+  const submittingRef = useRef(false);
   const [successCase, setSuccessCase] = useState<{ case_id: string; agente: string | null } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -223,11 +227,17 @@ const NuevoCasoPublico: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Lock sincronico: si ya hay un submit en curso, ignoramos el segundo
+    // click (incluyendo doble-click, Enter doble, o cualquier invocacion
+    // duplicada por red lenta).
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setErrorMessage(null);
     setValidationErrors([]);
 
     const errs = validar();
     if (errs.length > 0) {
+      submittingRef.current = false;
       setValidationErrors(errs);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -285,6 +295,7 @@ const NuevoCasoPublico: React.FC = () => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSubmitting(false);
+      submittingRef.current = false;
     }
   };
 
