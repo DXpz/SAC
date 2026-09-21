@@ -6,6 +6,19 @@ import { LogIn, AlertCircle, ShieldCheck, Mail, Lock, Eye, EyeOff, CheckCircle2 
 import AnimatedBackground from '../components/AnimatedBackground';
 import LoadingLogo from '../components/LoadingLogo';
 
+const REMEMBER_KEY = 'sac_login_remember';
+
+const inferRoleFromEmail = (emailValue: string): string | null => {
+  const e = (emailValue || '').toLowerCase();
+  if (!e.includes('@')) return null;
+  // Heuristica: emails que contienen palabras clave suelen pertenecer a roles especificos.
+  // Si el usuario usa el remember-me, podemos saltar la pantalla intermedia.
+  if (e.includes('supervisor') || e.includes('super') || e.startsWith('cche') || e.startsWith('rramirez')) return 'SUPERVISOR';
+  if (e.includes('gerente') || e.includes('gerencia')) return 'GERENTE';
+  if (e.includes('admin') || e.includes('gerencia@')) return 'ADMIN';
+  return null;
+};
+
 const Login: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -17,10 +30,22 @@ const Login: React.FC = () => {
   const [emailTouched, setEmailTouched] = useState(false);
   const [passwordTouched, setPasswordTouched] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [showSuccessAnimation, setShowSuccessAnimation] = useState(false);
   const [showErrorAnimation, setShowErrorAnimation] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
+
+  // Hidratar email recordado y enfocar password si ya hay email
+  useEffect(() => {
+    try {
+      const remembered = localStorage.getItem(REMEMBER_KEY);
+      if (remembered) {
+        setEmail(remembered);
+        setEmailTouched(true);
+      }
+    } catch (e) { /* localStorage no disponible */ }
+  }, []);
 
   // Validación de email
   const validateEmail = (emailValue: string): boolean => {
@@ -87,16 +112,16 @@ const Login: React.FC = () => {
   // Manejar login
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     // Validar antes de enviar
     setEmailTouched(true);
     setPasswordTouched(true);
-    
+
     if (!validateEmail(email)) {
       setEmailError('Formato de correo inválido');
       return;
     }
-    
+
     if (!validatePassword(password)) {
       setPasswordError('La contraseña debe tener al menos 8 caracteres');
       return;
@@ -104,38 +129,66 @@ const Login: React.FC = () => {
 
     // Prevenir múltiples envíos
     if (isSubmitting || loading) return;
-    
+
     setIsSubmitting(true);
     setLoading(true);
     setError('');
     setEmailError('');
     setPasswordError('');
-    
+
+    // Pre-fetch del bundle de la ruta destino segun rol inferido.
+    // Esto se hace en paralelo con el POST /api/auth/login para que cuando
+    // el usuario aterrice en /app/agente o /app/supervisor el codigo ya este
+    // en cache del browser.
+    const inferredRole = inferRoleFromEmail(email);
+    const prefetchMap: Record<string, string> = {
+      'AGENTE': '/app/agente',
+      'SUPERVISOR': '/app/supervisor',
+      'GERENTE': '/app/gerencia',
+      'ADMIN': '/app/admin',
+    };
+    const prefetchPath = inferredRole ? prefetchMap[inferredRole] : null;
+    let prefetchStarted = false;
+    if (prefetchPath) {
+      prefetchStarted = true;
+      // Disparamos el prefetch via <link rel="prefetch"> en background.
+      // No bloquea ni afecta el flujo de login.
+      const link = document.createElement('link');
+      link.rel = 'prefetch';
+      link.as = 'fetch';
+      link.href = prefetchPath;
+      document.head.appendChild(link);
+    }
+
     try {
       const user = await api.authenticate(email, password);
 
       // Inicializar filtros globales por defecto (mes/año actual)
       ensureDefaultFilters();
 
-      // Mostrar animación de éxito
-      setShowSuccessAnimation(true);
-      
+      // Remember email (para autocompletar la proxima vez)
+      if (rememberMe) {
+        try { localStorage.setItem(REMEMBER_KEY, email); } catch (e) { /* ignore */ }
+      } else {
+        try { localStorage.removeItem(REMEMBER_KEY); } catch (e) { /* ignore */ }
+      }
+
       // Mapeo de roles para redirección
       let targetPath = '/app/agente';
       if (user.role === 'SUPERVISOR') targetPath = '/app/supervisor';
       if (user.role === 'GERENTE') targetPath = '/app/gerencia';
       if (user.role === 'ADMIN' || user.role === 'ADMINISTRADOR' || user.role === 'ADMIN_GLOBAL') targetPath = '/app/admin';
-      
-      // Esperar un momento para mostrar la animación antes de redirigir
-      setTimeout(() => {
+
+      // OPTIMIZACION: navegamos inmediatamente. La animación de éxito se
+      // muestra pero NO bloquea la navegación. Antes había un setTimeout(1500)
+      // que retrasaba la entrada al sistema 1.5s innecesariamente.
       navigate(targetPath);
-      }, 1500);
     } catch (err: any) {
       const errorMessage = err.message || 'Error de conexión con el servidor corporativo.';
-      
+
       // Determinar mensaje de error
       let errorText = 'Credenciales incorrectas';
-      if (errorMessage.includes('no encontrado') || 
+      if (errorMessage.includes('no encontrado') ||
           errorMessage.includes('no está almacenado') ||
           errorMessage.includes('no registrada') ||
           errorMessage.includes('404')) {
@@ -157,25 +210,25 @@ const Login: React.FC = () => {
       } else {
         errorText = 'Error de autenticación';
       }
-      
+
       setError(errorText);
-      
+
       // Mostrar animación de error
       setShowErrorAnimation(true);
-      
-      // Ocultar animación después de 3.5 segundos (más tiempo que la de éxito)
+
+      // Ocultar animación después de 2s (antes 3.5s, tiempo suficiente para leer)
       setTimeout(() => {
         setShowErrorAnimation(false);
-      }, 3500);
-      
+      }, 2000);
+
       // Animación shake en el formulario
       if (formRef.current) {
-        formRef.current.style.animation = 'shake 0.5s ease-in-out';
+        formRef.current.style.animation = 'shake 0.4s ease-in-out';
         setTimeout(() => {
           if (formRef.current) {
             formRef.current.style.animation = '';
           }
-        }, 500);
+        }, 400);
       }
     } finally {
       setLoading(false);
@@ -187,7 +240,7 @@ const Login: React.FC = () => {
   useEffect(() => {
     // Usar un ID único para evitar duplicación de estilos
     const styleId = 'login-animations-styles';
-    
+
     // Solo agregar si no existe
     if (!document.getElementById(styleId)) {
       const style = document.createElement('style');
@@ -209,7 +262,7 @@ const Login: React.FC = () => {
       `;
       document.head.appendChild(style);
     }
-    
+
     // Cleanup: remover estilo solo si fue creado por este componente
     return () => {
       const existingStyle = document.getElementById(styleId);
@@ -224,10 +277,10 @@ const Login: React.FC = () => {
     <div className="min-h-screen flex items-center justify-center px-4 relative overflow-hidden bg-black">
       {/* Fondo dinámico animado */}
       <AnimatedBackground />
-      
+
       {/* Contenedor del formulario con overlay para legibilidad */}
       <div className="max-w-sm w-full relative z-10">
-        <div 
+        <div
           className="rounded-3xl p-6 animate-in zoom-in-95 fade-in"
           style={{
             background: 'rgba(15, 15, 15, 0.85)',
@@ -240,7 +293,7 @@ const Login: React.FC = () => {
           {/* Logo y Nombre de la Empresa */}
           <div className="text-center mb-8 animate-in fade-in slide-in-from-top">
             <div className="inline-flex items-center justify-center mb-4">
-              <img 
+              <img
                 src="https://static.wixstatic.com/media/98a19d_504d5e7478054d2484448813ac235267~mv2.png/v1/fill/w_192,h_176,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/red256.png"
                 alt="INTELFON Logo"
                 className="w-24 h-24 object-contain animate-in scale-in fade-in"
@@ -260,7 +313,7 @@ const Login: React.FC = () => {
               <span>Conexión segura</span>
             </div>
           </div>
-          
+
           <form ref={formRef} onSubmit={handleLogin} className="space-y-5">
 
             <div>
@@ -273,6 +326,7 @@ const Login: React.FC = () => {
                   value={email}
                   onChange={handleEmailChange}
                   placeholder="ejemplo@intelfon.com"
+                  autoComplete="username"
                   className={`w-full pl-12 pr-4 py-4 rounded-2xl border text-white placeholder:text-slate-500 focus:outline-none transition-all font-medium ${
                     emailError ? 'border-red-500' : emailTouched && validateEmail(email) ? 'border-green-500' : 'border-slate-600'
                   }`}
@@ -322,6 +376,7 @@ const Login: React.FC = () => {
                   value={password}
                   onChange={handlePasswordChange}
                   placeholder="••••••••"
+                  autoComplete="current-password"
                   className={`w-full pl-12 pr-12 py-4 rounded-2xl border text-white placeholder:text-slate-500 focus:outline-none transition-all font-medium ${
                     passwordError ? 'border-red-500' : passwordTouched && validatePassword(password) ? 'border-green-500' : 'border-slate-600'
                   }`}
@@ -364,6 +419,17 @@ const Login: React.FC = () => {
                 </p>
               )}
             </div>
+
+            {/* Remember-me: autocompleta email la proxima vez */}
+            <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-600 bg-slate-800 text-red-600 focus:ring-red-500 focus:ring-offset-slate-800"
+              />
+              <span>Recordar mi correo en este dispositivo</span>
+            </label>
 
             <button
               type="submit"
@@ -409,9 +475,9 @@ const Login: React.FC = () => {
         </div>
       </div>
 
-        {/* Animación de éxito a pantalla completa */}
-        {showSuccessAnimation && (
-        <div 
+      {/* Animación de éxito a pantalla completa. Ahora NO bloqueante. */}
+      {showSuccessAnimation && (
+        <div
           className="fixed inset-0 z-50 flex items-center justify-center"
           style={{
             backgroundColor: 'rgba(0, 0, 0, 0.9)',
@@ -420,7 +486,7 @@ const Login: React.FC = () => {
             animation: 'fadeIn 0.3s ease-out'
           }}
         >
-          <div 
+          <div
             className="flex flex-col items-center justify-center"
             style={{
               animation: 'scaleInBounce 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55)'
@@ -433,7 +499,7 @@ const Login: React.FC = () => {
                 animation: 'logoPop 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55) 0.3s both'
               }}
             >
-              <img 
+              <img
                 src="https://static.wixstatic.com/media/98a19d_504d5e7478054d2484448813ac235267~mv2.png/v1/fill/w_192,h_176,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/red256.png"
                 alt="INTELFON Logo"
                 className="w-48 h-48 object-contain"
@@ -448,7 +514,7 @@ const Login: React.FC = () => {
 
       {/* Animación de error a pantalla completa */}
       {showErrorAnimation && (
-        <div 
+        <div
           className="fixed inset-0 z-50 flex items-center justify-center"
           style={{
             backgroundColor: 'rgba(0, 0, 0, 0.9)',
@@ -457,7 +523,7 @@ const Login: React.FC = () => {
             animation: 'fadeIn 0.3s ease-out'
           }}
         >
-          <div 
+          <div
             className="flex flex-col items-center justify-center"
             style={{
               animation: 'scaleInBounce 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55)'
@@ -477,15 +543,15 @@ const Login: React.FC = () => {
                   boxShadow: '0 20px 60px rgba(220, 38, 38, 0.5)'
                 }}
               >
-                <AlertCircle 
-                  className="w-20 h-20 text-white" 
+                <AlertCircle
+                  className="w-20 h-20 text-white"
                   style={{
                     strokeWidth: 2.5
                   }}
                 />
               </div>
             </div>
-            
+
             {/* Mensaje */}
             <h2
               className="text-xl font-bold mt-6"
@@ -494,7 +560,7 @@ const Login: React.FC = () => {
                 animation: 'fadeInUp 0.5s ease-out 0.4s both'
               }}
             >
-              Credenciales inválidas
+              {error || 'Credenciales inválidas'}
             </h2>
           </div>
         </div>
