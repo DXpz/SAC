@@ -1241,38 +1241,29 @@ const filteredCasos = useMemo(() => {
                       <span className="text-xs font-bold transition-colors whitespace-nowrap" style={{color: styles.text.primary}}>{caso.ticketNumber || (caso as any).idCaso}</span>
                     </td>
                      <td className="px-4 py-3" style={{maxWidth: '320px'}}>
-                       <div className="flex items-start gap-2">
+                       <div className="flex flex-col gap-1">
                          <span
-                           className="inline-flex px-1.5 py-0.5 text-[9px] font-medium rounded border transition-all whitespace-nowrap flex-shrink-0 mt-0.5"
+                           className="text-sm font-bold leading-tight"
+                           style={{
+                             color: styles.text.primary,
+                             wordBreak: 'break-word',
+                             whiteSpace: 'normal',
+                             width: '100%'
+                           }}
+                         >
+                           {caso.clientName || caso.cliente?.CardName || 'Por definir'}
+                         </span>
+                         <span
+                           className="inline-flex self-start px-1.5 py-0.5 text-[9px] font-medium rounded border whitespace-nowrap"
                            style={{
                              backgroundColor: theme === 'dark' ? 'rgba(59, 130, 246, 0.12)' : '#dbeafe',
                              color: theme === 'dark' ? '#60a5fa' : '#1d4ed8',
                              borderColor: theme === 'dark' ? 'rgba(59, 130, 246, 0.3)' : '#93c5fd',
-                             opacity: 0.85,
-                             transform: 'scale(1)',
-                             transition: 'all 0.2s ease-in-out'
-                           }}
-                           onMouseEnter={(e) => {
-                             e.currentTarget.style.transform = 'scale(1.05)';
-                           }}
-                           onMouseLeave={(e) => {
-                             e.currentTarget.style.transform = 'scale(1)';
+                             opacity: 0.85
                            }}
                          >
                            {caso.clientId || caso.cliente?.CardCode || 'N/A'}
                          </span>
-                          <span
-                            className="text-sm font-bold leading-tight"
-                            style={{
-                              color: styles.text.primary,
-                              wordBreak: 'break-word',
-                              whiteSpace: 'normal',
-                              flex: 1,
-                              minWidth: 0
-                            }}
-                          >
-                            {caso.clientName || caso.cliente?.CardName || 'Por definir'}
-                          </span>
                        </div>
                      </td>
                     <td className="px-4 py-3">
