@@ -1243,11 +1243,12 @@ const filteredCasos = useMemo(() => {
                      <td className="px-4 py-3" style={{maxWidth: '320px'}}>
                        <div className="flex items-start gap-2">
                          <span
-                           className="inline-flex px-2 py-1 text-[10px] font-semibold rounded-lg border transition-all whitespace-nowrap flex-shrink-0"
+                           className="inline-flex px-1.5 py-0.5 text-[9px] font-medium rounded border transition-all whitespace-nowrap flex-shrink-0 mt-0.5"
                            style={{
                              backgroundColor: theme === 'dark' ? 'rgba(59, 130, 246, 0.12)' : '#dbeafe',
                              color: theme === 'dark' ? '#60a5fa' : '#1d4ed8',
                              borderColor: theme === 'dark' ? 'rgba(59, 130, 246, 0.3)' : '#93c5fd',
+                             opacity: 0.85,
                              transform: 'scale(1)',
                              transition: 'all 0.2s ease-in-out'
                            }}
@@ -1261,7 +1262,7 @@ const filteredCasos = useMemo(() => {
                            {caso.clientId || caso.cliente?.CardCode || 'N/A'}
                          </span>
                           <span
-                            className="text-xs font-semibold leading-tight"
+                            className="text-sm font-bold leading-tight"
                             style={{
                               color: styles.text.primary,
                               wordBreak: 'break-word',
