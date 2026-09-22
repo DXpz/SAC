@@ -521,10 +521,10 @@ export const api = {
     }
   },
 
-  async getCases(forceRefresh = false, includeClosed: boolean = false, options?: { fechaInicio?: string; fechaFin?: string; pais?: string; agentId?: string }): Promise<Case[]> {
+  async getCases(forceRefresh = false, includeClosed: boolean = false, options?: { fechaInicio?: string; fechaFin?: string; pais?: string; agentId?: string; hasDocuments?: boolean }): Promise<Case[]> {
     // El cache key debe incluir los filtros de fecha y país, porque sino
     // cambiar de mes/año devuelve los casos del filtro anterior (mismo cache key).
-    const filtrosKey = `${options?.pais || 'all'}_${options?.fechaInicio || ''}_${options?.fechaFin || ''}_${options?.agentId || 'todos'}`;
+    const filtrosKey = `${options?.pais || 'all'}_${options?.fechaInicio || ''}_${options?.fechaFin || ''}_${options?.agentId || 'todos'}_${options?.hasDocuments === true ? 'withDocs' : options?.hasDocuments === false ? 'withoutDocs' : 'all'}`;
     const cacheKey = `cases_${includeClosed ? 'all' : 'open'}_${filtrosKey}`;
     if (forceRefresh) {
       delete cache[cacheKey];

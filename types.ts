@@ -149,6 +149,28 @@ export interface Case {
   modelosEquipos?: { modelo: string; cantidad: number }[];
   // Workflow al que pertenece el caso: "main" (default) o "mso"
   workflowType?: string;
+  // FIX 2026-09-22: adjuntos vigentes del caso (viene del backend).
+  // Permite mostrar el icono de clip en BandejaCasos y alimentar el modal.
+  documentos?: Adjunto[];
+}
+
+// Adjunto de un caso. Mapea la tabla caso_documentos del backend.
+export interface Adjunto {
+  id: number;
+  caso_id: string;
+  estado: string;
+  filename: string;
+  storage_path?: string;
+  storage_filename?: string;
+  mime_type: string;
+  size_bytes?: number;
+  size_stored?: number;
+  compressed?: boolean;
+  version?: number;
+  is_current?: boolean;
+  uploaded_by?: string;
+  uploaded_by_nombre?: string;
+  created_at?: string;
 }
 
 // Mantener Caso para compatibilidad con componentes existentes

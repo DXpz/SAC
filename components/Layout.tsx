@@ -583,18 +583,19 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         </div>
       </aside>
 
-      <main 
-        className="flex-1 transition-all duration-300 ease-in-out" 
-          style={{ 
-          display: 'flex', 
-          flexDirection: 'column', 
-          minHeight: '100vh', 
-          padding: '1.5rem', 
+      <main
+        className="flex-1 transition-all duration-300 ease-in-out"
+          style={{
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: '100vh',
+          padding: '1.5rem',
           backgroundColor: styles.main.backgroundColor,
-          marginLeft: isMobile ? '0px' : (sidebarVisible ? '256px' : '0px')
+          marginLeft: isMobile ? '0px' : (sidebarVisible ? '256px' : '0px'),
+          overflowX: 'hidden'
         }}
       >
-        <header className="flex-shrink-0 mb-6 p-4 -mx-6 -mt-6 sticky top-0 z-10" style={{backgroundColor: styles.header.backgroundColor}}>
+        <header className="flex-shrink-0 mb-6 px-6 py-3 -mx-6" style={{backgroundColor: styles.header.backgroundColor, marginTop: '-1.5rem'}}>
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               {/* Botón de menú hamburguesa para móvil */}

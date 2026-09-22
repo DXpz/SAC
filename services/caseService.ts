@@ -620,6 +620,9 @@ const mapWebhookResponseToCase = (webhookData: any): Case | null => {
       diasRestantes: caseData.diasRestantes ?? 0,
       // Dias habiles de atraso (viene del backend, saltando S-D y asuetos)
       daysOverdue: caseData.daysOverdue ?? 0,
+      // FIX 2026-09-22: preservar documentos del backend para mostrar el
+      // icono de clip en BandejaCasos y alimentar el modal de adjuntos.
+      documentos: caseData.documentos || [],
       // Lista de etapas donde el caso se ha vencido (persistido en BD).
       // Permite que el pipeline muestre aunque cambie de estado o se finalice.
       etapasVencidas: Array.isArray(caseData.etapasVencidas) ? caseData.etapasVencidas : [],
@@ -884,7 +887,7 @@ export const createCase = async (caseData: {
  * @param includeClosed incluir casos cerrados
  * @param options opciones de filtro (fechaInicio, fechaFin)
  */
-export const getCases = async (includeClosed: boolean = false, options?: { fechaInicio?: string; fechaFin?: string; pais?: string; agentId?: string }): Promise<Case[]> => {
+export const getCases = async (includeClosed: boolean = false, options?: { fechaInicio?: string; fechaFin?: string; pais?: string; agentId?: string; hasDocuments?: boolean }): Promise<Case[]> => {
   const actor = getActor();
   const userRole = getUserRole();
 
@@ -939,7 +942,12 @@ export const getCases = async (includeClosed: boolean = false, options?: { fecha
   const fechaInicioParam = options?.fechaInicio ? `&fechaInicio=${encodeURIComponent(options.fechaInicio)}` : '';
   const fechaFinParam = options?.fechaFin ? `&fechaFin=${encodeURIComponent(options.fechaFin)}` : '';
   const agentIdParam = options?.agentId && options.agentId !== 'todos' ? `&agentId=${encodeURIComponent(options.agentId)}` : '';
-  const response = await fetch(`${API_CONFIG.WEBHOOK_CASOS_URL}?_t=${Date.now()}${paisParam}${closedParam}${fechaInicioParam}${fechaFinParam}${agentIdParam}`, {
+  const hasDocumentsParam = options?.hasDocuments === true
+    ? '&hasDocuments=true'
+    : options?.hasDocuments === false
+      ? '&hasDocuments=false'
+      : '';
+  const response = await fetch(`${API_CONFIG.WEBHOOK_CASOS_URL}?_t=${Date.now()}${paisParam}${closedParam}${fechaInicioParam}${fechaFinParam}${agentIdParam}${hasDocumentsParam}`, {
     method: 'GET',
     headers: { ...getAuthHeaders(), 'Cache-Control': 'no-cache' }
   });

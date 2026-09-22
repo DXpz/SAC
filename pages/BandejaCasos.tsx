@@ -6,7 +6,7 @@ import { sapService } from '../services/sapService';
 import { getUserCountry } from '../services/caseService';
 import { Case, CaseStatus, Cliente, Categoria, Agente } from '../types';
 import { STATE_COLORS } from '../constants';
-import { Search, Plus, Filter, ChevronRight, RefreshCw, X, Grid3x3, List, User, Eye, Clock, Bell, Download, FileSpreadsheet } from 'lucide-react';
+import { Search, Plus, Filter, ChevronRight, RefreshCw, X, Grid3x3, List, User, Eye, Clock, Bell, Download, FileSpreadsheet, Paperclip } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import LoadingScreen from '../components/LoadingScreen';
 import { getStoredFilters, getDateFiltros, getPaisFromFilters } from '../services/filterService';
@@ -22,6 +22,7 @@ const BandejaCasos: React.FC = () => {
   const [slaFilter, setSlaFilter] = useState<string>('all'); // all, vencido, en-riesgo, dentro-sla
   const [etapaFilter, setEtapaFilter] = useState<string>(''); // etapa clickeada en Pipeline
   const [showCerrados, setShowCerrados] = useState<boolean>(false); // menu "Casos Cerrados"
+  const [adjuntosFilter, setAdjuntosFilter] = useState<string>('all'); // all | with | without
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -510,7 +511,11 @@ const loadCasos = async () => {
   try {
     const filtro = getDateFiltros(getStoredFilters());
     const paisFiltro = getPaisFromFilters();
-    const data = await api.getCases(false, true, { ...filtro, pais: paisFiltro });
+    const data = await api.getCases(false, true, {
+      ...filtro,
+      pais: paisFiltro,
+      hasDocuments: adjuntosFilter === 'with' ? true : adjuntosFilter === 'without' ? false : undefined
+    });
     let casosFiltrados = data || [];
     if (showCerrados) {
       // Menu 'Casos Cerrados': mostrar SOLO los casos en estado final (Cerrado/Resuelto/Finalizado).
@@ -625,14 +630,19 @@ const filteredCasos = useMemo(() => {
     // Aplicar TODOS los filtros de forma combinada
     let result = casosEnriquecidos;
 
-    // Búsqueda
-    if (searchTerm) {
-      const term = searchTerm.toLowerCase();
+    // Búsqueda libre: match contra número de reclamo, código de cliente SAP,
+    // nombre del cliente y asunto del caso.
+    if (searchTerm.trim()) {
+      const term = searchTerm.trim().toLowerCase();
       result = result.filter(c => {
-        const id = (c.id || c.ticketNumber || '').toLowerCase();
-        const client = (c.clientName || '').toLowerCase();
-        const subject = (c.subject || '').toLowerCase();
-        return id.includes(term) || client.includes(term) || subject.includes(term);
+        const reclamo = (c.case_id || c.ticketNumber || c.id || '').toLowerCase();
+        const codCliente = (c.cliente_id || c.clientId || '').toLowerCase();
+        const nomCliente = (c.clientName || c.cliente?.CardName || '').toLowerCase();
+        const asunto = (c.subject || c.asunto || '').toLowerCase();
+        return reclamo.includes(term) ||
+               codCliente.includes(term) ||
+               nomCliente.includes(term) ||
+               asunto.includes(term);
       });
     }
 
@@ -706,9 +716,10 @@ const filteredCasos = useMemo(() => {
   // Recargar casos cuando cambia showCerrados (menu 'Casos Cerrados').
   // Tambien recargar cuando cambia el filter URL (?filter=cerrados) para
   // soportar deep-link desde el menu de navegacion.
+  // FIX 2026-09-22: tambien recargar cuando cambia el filtro de adjuntos.
   useEffect(() => {
     loadCasosRef.current();
-  }, [showCerrados, searchParams.get('filter')]);
+  }, [showCerrados, searchParams.get('filter'), adjuntosFilter]);
 
   // Sincronizar URL con showCerrados para que el Layout muestre el titulo correcto
   // y el menu marque solo "Casos Cerrados" como activo (no ambos a la vez).
@@ -757,20 +768,19 @@ const filteredCasos = useMemo(() => {
   };
 
   return (
-    <div className="space-y-6" style={styles.container}>
-      <div 
-        className="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center p-4 rounded-xl border flex-shrink-0 flex flex-col gap-3"
+    <div className="space-y-6 overflow-x-hidden" style={styles.container}>
+      <div
+        className="flex flex-col gap-3 p-4 rounded-xl border flex-shrink-0"
         style={{
           ...styles.card,
           animation: 'fadeInSlide 0.3s ease-out'
         }}
       >
-        <div className="flex items-center gap-4 flex-1">
-          <div className="relative flex-1 w-full max-w-md">
+        <div className="relative w-full">
           <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 pointer-events-none" style={{color: styles.text.tertiary}} />
           <input
             type="text"
-            placeholder="Buscar por ID, Cliente o Asunto..."
+            placeholder="Buscar por reclamo (GT-000601), código cliente (CL000986), nombre o asunto..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-14 pr-5 py-3 border rounded-2xl focus:outline-none focus:ring-4 transition-all text-xs font-medium shadow-sm hover:shadow-md"
@@ -790,11 +800,11 @@ const filteredCasos = useMemo(() => {
               e.target.style.backgroundColor = styles.input.backgroundColor;
             }}
           />
-          </div>
         </div>
-        
-        <div className="flex gap-3 w-full md:w-auto flex-wrap">
-          <div className="relative group" style={{ animation: 'fadeInSlide 0.3s ease-out 0.1s both' }}>
+
+        <div className="flex gap-3 w-full flex-wrap items-center justify-between">
+          <div className="flex gap-3 flex-wrap items-center">
+            <div className="relative group" style={{ animation: 'fadeInSlide 0.3s ease-out 0.1s both' }}>
             <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-colors z-10" style={{color: statusFilter === 'all' ? '#64748b' : '#107ab4'}} />
             <select
               value={statusFilter}
@@ -810,7 +820,7 @@ const filteredCasos = useMemo(() => {
                 color: statusFilter === 'all' 
                   ? styles.text.secondary
                   : '#0c4a6e',
-                minWidth: '190px',
+                minWidth: '140px',
                 boxShadow: statusFilter === 'all' ? '0 1px 2px rgba(0, 0, 0, 0.05)' : '0 2px 4px rgba(16, 122, 180, 0.15)',
                 transform: 'scale(1)',
                 transition: 'all 0.2s ease-in-out'
@@ -885,7 +895,7 @@ const filteredCasos = useMemo(() => {
                 color: categoriaFilter === 'all' 
                   ? styles.text.secondary
                   : '#0c4a6e',
-                minWidth: '190px',
+                minWidth: '140px',
                 boxShadow: categoriaFilter === 'all' ? '0 1px 2px rgba(0, 0, 0, 0.05)' : '0 2px 4px rgba(16, 122, 180, 0.15)',
                 transform: 'scale(1)',
                 transition: 'all 0.2s ease-in-out'
@@ -1039,7 +1049,39 @@ const filteredCasos = useMemo(() => {
             <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-all duration-200" style={{color: slaFilter === 'all' ? styles.text.tertiary : '#107ab4', transform: 'rotate(90deg)'}} />
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="relative group" style={{ animation: 'fadeInSlide 0.3s ease-out 0.1s both' }}>
+            <Paperclip className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-colors z-10" style={{color: adjuntosFilter === 'all' ? '#64748b' : '#107ab4'}} />
+            <select
+              value={adjuntosFilter}
+              onChange={(e) => setAdjuntosFilter(e.target.value)}
+              className="pl-10 pr-10 py-2.5 border rounded-xl focus:outline-none transition-all text-xs font-semibold appearance-none cursor-pointer"
+              style={{
+                backgroundColor: adjuntosFilter === 'all'
+                  ? (theme === 'dark' ? '#020617' : '#ffffff')
+                  : '#e0f2fe',
+                borderColor: adjuntosFilter === 'all'
+                  ? (theme === 'dark' ? 'rgba(148, 163, 184, 0.3)' : '#cbd5e1')
+                  : '#107ab4',
+                color: adjuntosFilter === 'all'
+                  ? styles.text.secondary
+                  : '#0c4a6e',
+                minWidth: '170px',
+                boxShadow: adjuntosFilter === 'all' ? '0 1px 2px rgba(0, 0, 0, 0.05)' : '0 2px 4px rgba(16, 122, 180, 0.15)',
+                transform: 'scale(1)',
+                transition: 'all 0.2s ease-in-out'
+              }}
+              title="Filtrar casos por archivos adjuntos"
+            >
+              <option value="all">Todos los adjuntos</option>
+              <option value="with">Con adjuntos</option>
+              <option value="without">Sin adjuntos</option>
+            </select>
+            <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-all duration-200" style={{color: adjuntosFilter === 'all' ? styles.text.tertiary : '#107ab4', transform: 'rotate(90deg)'}} />
+          </div>
+          </div>
+
+          {/* Botones de acción (alineados derecha) */}
+          <div className="flex items-center gap-3 ml-auto">
             {/* Botón de descarga Excel */}
             <button
               onClick={handleExportExcel}
@@ -1154,21 +1196,22 @@ const filteredCasos = useMemo(() => {
             animation: 'fadeInSlide 0.3s ease-out 0.1s both'
           }}
         >
-          <div className="overflow-x-auto">
+          <div className="overflow-x-hidden">
             <table className="w-full" style={{borderCollapse: 'separate', borderSpacing: 0}}>
               <thead>
                 <tr style={{
                   backgroundColor: theme === 'dark' ? '#0f172a' : '#f8fafc',
                   animation: 'fadeInSlide 0.3s ease-out'
                 }}>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '110px', minWidth: '110px'}}>ID Caso</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '280px', minWidth: '280px'}}>Cliente</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>ID Caso</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Cliente</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Empresa</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Categoría</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Estado</th>
-                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '220px', minWidth: '220px'}}>SLA Vencido</th>
-                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '180px', minWidth: '180px'}}>Email del solicitante</th>
-                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '110px', minWidth: '110px'}}>Fecha</th>
+                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>SLA Vencido</th>
+                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Email del solicitante</th>
+                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Fecha</th>
+                  <th className="px-4 py-3 text-center text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Archivos</th>
                   <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Acción</th>
                 </tr>
               </thead>
@@ -1194,44 +1237,43 @@ const filteredCasos = useMemo(() => {
                     }} 
                     onClick={() => navigate(`/app/casos/${caso.id}`)}
                   >
-                    <td className="px-4 py-3" style={{width: '110px', minWidth: '110px'}}>
-                      <span className="text-xs font-bold transition-colors" style={{color: styles.text.primary}}>{caso.ticketNumber || (caso as any).idCaso}</span>
+                    <td className="px-4 py-3">
+                      <span className="text-xs font-bold transition-colors whitespace-nowrap" style={{color: styles.text.primary}}>{caso.ticketNumber || (caso as any).idCaso}</span>
                     </td>
-                    <td className="px-4 py-3" style={{width: '280px', minWidth: '280px'}}>
-                      <div className="flex items-center gap-2">
-                        <span 
-                          className="inline-flex px-2 py-1 text-[10px] font-semibold rounded-lg border transition-all"
-                          style={{
-                            backgroundColor: theme === 'dark' ? 'rgba(59, 130, 246, 0.12)' : '#dbeafe',
-                            color: theme === 'dark' ? '#60a5fa' : '#1d4ed8',
-                            borderColor: theme === 'dark' ? 'rgba(59, 130, 246, 0.3)' : '#93c5fd',
-                            transform: 'scale(1)',
-                            transition: 'all 0.2s ease-in-out'
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.transform = 'scale(1.05)';
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.transform = 'scale(1)';
-                          }}
-                        >
-                          {caso.clientId || caso.cliente?.CardCode || 'N/A'}
-                        </span>
+                     <td className="px-4 py-3" style={{maxWidth: '320px'}}>
+                       <div className="flex items-start gap-2">
                          <span
-                           className="text-xs font-semibold max-w-[180px] leading-tight"
+                           className="inline-flex px-2 py-1 text-[10px] font-semibold rounded-lg border transition-all whitespace-nowrap flex-shrink-0"
                            style={{
-                             color: styles.text.primary,
-                             display: '-webkit-box',
-                             WebkitLineClamp: 2,
-                             WebkitBoxOrient: 'vertical',
-                             overflow: 'hidden',
-                             wordBreak: 'break-word'
+                             backgroundColor: theme === 'dark' ? 'rgba(59, 130, 246, 0.12)' : '#dbeafe',
+                             color: theme === 'dark' ? '#60a5fa' : '#1d4ed8',
+                             borderColor: theme === 'dark' ? 'rgba(59, 130, 246, 0.3)' : '#93c5fd',
+                             transform: 'scale(1)',
+                             transition: 'all 0.2s ease-in-out'
+                           }}
+                           onMouseEnter={(e) => {
+                             e.currentTarget.style.transform = 'scale(1.05)';
+                           }}
+                           onMouseLeave={(e) => {
+                             e.currentTarget.style.transform = 'scale(1)';
                            }}
                          >
-                           {caso.clientName || caso.cliente?.CardName || 'Por definir'}
+                           {caso.clientId || caso.cliente?.CardCode || 'N/A'}
                          </span>
-                      </div>
-                    </td>
+                          <span
+                            className="text-xs font-semibold leading-tight"
+                            style={{
+                              color: styles.text.primary,
+                              wordBreak: 'break-word',
+                              whiteSpace: 'normal',
+                              flex: 1,
+                              minWidth: 0
+                            }}
+                          >
+                            {caso.clientName || caso.cliente?.CardName || 'Por definir'}
+                          </span>
+                       </div>
+                     </td>
                     <td className="px-4 py-3">
                       {(() => {
                         const pais = (caso as any).pais || caso.cliente?.pais || '';
@@ -1330,7 +1372,7 @@ const filteredCasos = useMemo(() => {
                         );
                       })()}
                     </td>
-                    <td className="px-4 py-3" style={{width: '220px', minWidth: '220px'}}>
+                    <td className="px-4 py-3" style={{maxWidth: '180px'}}>
                       {(() => {
                         const slaExpired = (caso as any).slaExpired === true;
                         const etapas: string[] = Array.isArray((caso as any).etapasVencidas) ? (caso as any).etapasVencidas : [];
@@ -1378,12 +1420,26 @@ const filteredCasos = useMemo(() => {
                          {caso.creador || '—'}
                        </span>
                      </td>
-                     <td className="px-4 py-3" style={{color: styles.text.tertiary}}>
-                       <span className="text-xs">
-                         {caso.fechaCreacionFormateada || (caso.createdAt ? new Date(caso.createdAt).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—')}
-                       </span>
-                     </td>
-                    <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3" style={{color: styles.text.tertiary}}>
+                        <span className="text-xs">
+                          {caso.fechaCreacionFormateada || (caso.createdAt ? new Date(caso.createdAt).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—')}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        {(() => {
+                          const hasDocs = (caso as any).documentos && (caso as any).documentos.length > 0;
+                          return hasDocs ? (
+                            <Paperclip
+                              className="inline-block w-4 h-4"
+                              style={{ color: '#107ab4' }}
+                              title={`Tiene ${(caso as any).documentos.length} archivo(s) adjunto(s)`}
+                            />
+                          ) : (
+                            <span className="text-xs" style={{color: styles.text.tertiary}}>—</span>
+                          );
+                        })()}
+                      </td>
+                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end">
                         <div 
                           className="p-2 rounded-lg transition-all"
@@ -1678,11 +1734,11 @@ const filteredCasos = useMemo(() => {
             >
               Siguiente →
             </button>
-           </div>
-         )}
-       </div>
-     </div>
-   );
+            </div>
+          )}
+        </div>
+    </div>
+    );
 };
 
 export default BandejaCasos;
