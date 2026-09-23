@@ -191,6 +191,13 @@ const NuevoCaso: React.FC = () => {
       if (!newCase.pais && country) {
         setNewCase(prev => ({ ...prev, pais: country }));
       }
+      // FIX 2026-09-23: precargar email del solicitante con el email del usuario
+      // logueado. Solo si el campo está vacío (no sobreescribe lo que el usuario
+      // haya escrito manualmente).
+      const currentUser = api.getUser();
+      if (currentUser?.email) {
+        setNewCase(prev => prev.emailNotificacion ? prev : { ...prev, emailNotificacion: currentUser.email });
+      }
       await loadClientes(country as 'SV' | 'GT');
       await loadCategorias();
       const updateTime = new Date();
