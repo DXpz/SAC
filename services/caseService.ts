@@ -131,8 +131,23 @@ const getAgentesInfo = async (): Promise<AgenteInfo[]> => {
     const result = await response.json();
     let agents: any[] = Array.isArray(result) ? result : result.agentes || result.data || [];
 
+    // NO filtrar por estado aqui.
+    //
+    // Antes se filtraba solo por estado='ACTIVO'. Eso rompia dos cosas para
+    // los agentes INACTIVOS:
+    //   1. getCases() busca al agente logueado por email en esta lista para
+    //      obtener su id_agente. Si esta INACTIVO no lo encuentra y cae al
+    //      fallback, que usa el EMAIL como agenteId. El email nunca coincide
+    //      con el agente_user_id que guarda la BD (AG-XXXXXX-XX-XX), asi que
+    //      el filtro se queda sin casos y la bandeja sale vacia.
+    //   2. getAgenteNombreByUserId() tampoco lo encontraba y mostraba
+    //      "Agente #ID" en vez del nombre real.
+    //
+    // Un agente INACTIVO queda fuera del round robin, pero eso lo aplica el
+    // backend, no esta lista. Sigue pudiendo gestionar los casos que ya
+    // tiene asignados y recibir reasignaciones manuales, asi que debe poder
+    // encontrarse aqui.
     agentesCache = agents
-      .filter(a => a.estado === 'ACTIVO' || a.estado === 'Activo')
       .map(a => ({
         id: a.id_agente || a.idAgente || a.id || '',
         id_agente: a.id_agente || a.idAgente || a.id || '',
