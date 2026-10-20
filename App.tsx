@@ -159,9 +159,12 @@ const App: React.FC = () => {
                   </ProtectedRoute>
                 } />
 
-                {/* Configuración - Solo para ADMIN */}
+                {/* Configuración - ADMIN y SUPERVISOR.
+                    El supervisor entra para gestionar los días festivos (asuetos),
+                    que alteran el SLA de todo el equipo. Settings.tsx filtra las
+                    pestañas por rol: el supervisor solo ve la de Asuetos. */}
                 <Route path="admin/settings" element={
-                  <ProtectedRoute allowedRoles={['ADMIN', 'ADMINISTRADOR', 'ADMIN_GLOBAL']}>
+                  <ProtectedRoute allowedRoles={['ADMIN', 'ADMINISTRADOR', 'ADMIN_GLOBAL', 'SUPERVISOR']}>
                     <Settings />
                   </ProtectedRoute>
                 } />

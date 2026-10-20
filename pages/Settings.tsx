@@ -2096,6 +2096,22 @@ const [showUserModal, setShowUserModal] = useState(false);
     }
   ];
 
+  // El SUPERVISOR entra a esta pantalla únicamente para gestionar los días
+  // festivos (asuetos), que alteran el SLA de todo el equipo. El resto de
+  // pestañas (usuarios, categorías, estados, parámetros) son de administración,
+  // así que se le ocultan.
+  const ROLES_ADMIN = ['ADMIN', 'ADMINISTRADOR', 'ADMIN_GLOBAL'];
+  const rolActual = String(api.getUser()?.role || '').toUpperCase();
+  const esAdmin = ROLES_ADMIN.includes(rolActual);
+  const tabsVisibles = esAdmin ? tabs : tabs.filter(t => t.id === 'asuetos');
+
+  // Si no es admin y por lo que entro es a asuetos, que aterrice ahi.
+  useEffect(() => {
+    if (!esAdmin && tabsVisibles.length > 0 && !tabsVisibles.some(t => t.id === activeTab)) {
+      setActiveTab('asuetos');
+    }
+  }, [esAdmin, activeTab, tabsVisibles.length]);
+
   return (
     <>
     {successDelete && (
@@ -2132,7 +2148,7 @@ const [showUserModal, setShowUserModal] = useState(false);
         <div className="relative flex items-center gap-1 border-b" style={{ 
           borderColor: theme === 'dark' ? 'rgba(148, 163, 184, 0.2)' : 'rgba(148, 163, 184, 0.3)'
         }}>
-          {tabs.map((tab) => {
+          {tabsVisibles.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             

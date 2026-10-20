@@ -1460,7 +1460,7 @@ const result = await response.json();
 
     const response = await fetch(`${API_CONFIG.WEBHOOK_ASUETOS_URL}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify({
         fecha: dateStr,
         motivo: holidayName || '',
@@ -1482,6 +1482,7 @@ const result = await response.json();
     const options = {
       method: 'DELETE',
       headers: {
+        ...getAuthHeaders(),
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({ id: holidayId })
@@ -1507,7 +1508,7 @@ const result = await response.json();
 
     const response = await fetch(`${API_CONFIG.WEBHOOK_ASUETOS_URL}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify({
         type: 'masivo',
         data: {
@@ -1533,7 +1534,7 @@ const result = await response.json();
     const url = pais ? `${API_CONFIG.WEBHOOK_ASUETOS_URL}?pais=${pais}` : API_CONFIG.WEBHOOK_ASUETOS_URL;
     const response = await fetch(url, {
       method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
     });
 
     if (!response.ok) {
