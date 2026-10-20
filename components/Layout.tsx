@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import { Role } from '../types';
-import { LayoutDashboard, Ticket, Users, BarChart3, LogOut, ShieldAlert, Sun, Moon, Menu, X, Settings } from 'lucide-react';
+import { LayoutDashboard, Ticket, Users, BarChart3, LogOut, ShieldAlert, Sun, Moon, Menu, X, Settings, Calendar } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import FilterBar from './FilterBar';
 import { getStoredFilters, setStoredFilters, ensureDefaultFilters } from '../services/filterService';
@@ -237,10 +237,14 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         roles: ['ADMIN', 'ADMINISTRADOR', 'ADMIN_GLOBAL'] as Role[]
     },
     {
-        name: 'Configuración',
+        // El supervisor entra a esta pantalla solo para gestionar los dias
+        // festivos (asuetos), que alteran el SLA de todo el equipo. Por eso
+        // ve una entrada propia, con su propio nombre e icono, en vez de la
+        // "Configuracion" completa de los administradores.
+        name: user?.role === 'SUPERVISOR' ? 'Días Festivos' : 'Configuración',
         path: '/app/admin/settings',
-        icon: Settings,
-        roles: ['ADMIN', 'ADMINISTRADOR', 'ADMIN_GLOBAL'] as Role[]
+        icon: user?.role === 'SUPERVISOR' ? Calendar : Settings,
+        roles: ['ADMIN', 'ADMINISTRADOR', 'ADMIN_GLOBAL', 'SUPERVISOR'] as Role[]
     },
   ];
 

@@ -2140,7 +2140,7 @@ const [showUserModal, setShowUserModal] = useState(false);
             style={{ color: theme === 'dark' ? '#991b1b' : '#7a1a1a' }}
           />
           <h1 className="text-xl font-bold" style={{ color: styles.text.primary }}>
-            Administración del Sistema
+            {esAdmin ? 'Administración del Sistema' : 'Días Festivos'}
           </h1>
         </div>
 
