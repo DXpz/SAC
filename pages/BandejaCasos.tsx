@@ -23,6 +23,7 @@ const BandejaCasos: React.FC = () => {
   const [etapaFilter, setEtapaFilter] = useState<string>(''); // etapa clickeada en Pipeline
   const [showCerrados, setShowCerrados] = useState<boolean>(false); // menu "Casos Cerrados"
   const [adjuntosFilter, setAdjuntosFilter] = useState<string>('all'); // all | with | without
+  const [reaperturaFilter, setReaperturaFilter] = useState<string>('all'); // all | reaperturados
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -715,6 +716,12 @@ const filteredCasos = useMemo(() => {
       });
     }
 
+    // Filtro de reapertura: Todos muestra la bandeja completa; Reaperturados
+    // deja solo los casos que ya fueron reabiertos al menos una vez.
+    if (reaperturaFilter === 'reaperturados') {
+      result = result.filter(c => esCasoReaperturado(c));
+    }
+
     // Filtro por etapa clickeada en Pipeline: muestra TODOS los casos con
     // breach en esa etapa (abiertos Y cerrados).
     if (etapaFilter) {
@@ -732,7 +739,7 @@ const filteredCasos = useMemo(() => {
     }
 
     return result;
-  }, [casos, clientes, categorias, searchTerm, statusFilter, categoriaFilter, agenteFilter, slaFilter, etapaFilter, userCountry, isEstadoFinal]);
+  }, [casos, clientes, categorias, searchTerm, statusFilter, categoriaFilter, agenteFilter, slaFilter, etapaFilter, reaperturaFilter, userCountry, isEstadoFinal]);
 
   // Recargar casos cuando cambia showCerrados (menu 'Casos Cerrados').
   // Tambien recargar cuando cambia el filter URL (?filter=cerrados) para
@@ -758,6 +765,10 @@ const filteredCasos = useMemo(() => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showCerrados]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [reaperturaFilter, searchTerm, statusFilter, categoriaFilter, agenteFilter, slaFilter, etapaFilter, adjuntosFilter, showCerrados]);
 
   // Paginación
   const totalPages = Math.ceil(filteredCasos.length / PAGE_SIZE);
@@ -1098,6 +1109,33 @@ const filteredCasos = useMemo(() => {
               <option value="without">Sin adjuntos</option>
             </select>
             <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-all duration-200" style={{color: adjuntosFilter === 'all' ? styles.text.tertiary : '#107ab4', transform: 'rotate(90deg)'}} />
+          </div>
+
+          <div className="relative group" style={{ animation: 'fadeInSlide 0.3s ease-out 0.1s both' }}>
+            <RotateCcw className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-colors z-10" style={{color: reaperturaFilter === 'all' ? '#64748b' : '#107ab4'}} />
+            <select
+              value={reaperturaFilter}
+              onChange={(e) => setReaperturaFilter(e.target.value)}
+              className="pl-10 pr-10 py-2.5 border rounded-xl focus:outline-none transition-all text-xs font-semibold appearance-none cursor-pointer"
+              style={{
+                backgroundColor: reaperturaFilter === 'all'
+                  ? (theme === 'dark' ? '#020617' : '#ffffff')
+                  : '#e0f2fe',
+                borderColor: reaperturaFilter === 'all'
+                  ? (theme === 'dark' ? 'rgba(148, 163, 184, 0.3)' : '#cbd5e1')
+                  : '#107ab4',
+                color: reaperturaFilter === 'all'
+                  ? styles.text.secondary
+                  : '#0c4a6e',
+                minWidth: '170px',
+                boxShadow: reaperturaFilter === 'all' ? '0 1px 2px rgba(0, 0, 0, 0.05)' : '0 2px 4px rgba(16, 122, 180, 0.15)'
+              }}
+              title="Filtrar casos reaperturados"
+            >
+              <option value="all">Todos</option>
+              <option value="reaperturados">Reaperturados</option>
+            </select>
+            <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none transition-all duration-200" style={{color: reaperturaFilter === 'all' ? styles.text.tertiary : '#107ab4', transform: 'rotate(90deg)'}} />
           </div>
           </div>
 

@@ -26,6 +26,7 @@ const AdminBandejaCasos: React.FC = () => {
   const [fechaFilter, setFechaFilter] = useState<string>('all'); // all, hoy, semana, mes
   const [paisFilter, setPaisFilter] = useState<string>('all'); // all, Guatemala, ElSalvador - solo para ADMIN_GLOBAL
   const [showCerrados, setShowCerrados] = useState<boolean>(false); // menu 'Casos Cerrados'
+  const [reaperturaFilter, setReaperturaFilter] = useState<string>('all'); // all | reaperturados
   const [clientes, setClientes] = useState<ClienteListado[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [agentes, setAgentes] = useState<Agente[]>([]);
@@ -593,8 +594,14 @@ const loadAgentes = async () => {
       result = result.filter(c => new Date(c.createdAt) >= startDate);
     }
 
+    // Filtro de reapertura: Todos muestra la bandeja completa; Reaperturados
+    // deja solo los casos que ya fueron reabiertos al menos una vez.
+    if (reaperturaFilter === 'reaperturados') {
+      result = result.filter(c => esCasoReaperturado(c));
+    }
+
     setFiltered(result);
-  }, [searchTerm, statusFilter, categoriaFilter, clienteFilter, agenteFilter, prioridadFilter, slaFilter, fechaFilter, casos]);
+  }, [searchTerm, statusFilter, categoriaFilter, clienteFilter, agenteFilter, prioridadFilter, slaFilter, fechaFilter, reaperturaFilter, showCerrados, paisFilter, casos]);
 
   // Estilos dinámicos basados en el tema (usando useMemo para recalcular cuando cambia el tema)
   const styles = useMemo(() => ({
@@ -741,7 +748,7 @@ const loadAgentes = async () => {
         </div>
 
         {/* Filtros en grid */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-8 gap-3">
           {/* Estado */}
           <div className="relative">
             <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none z-10" style={{color: statusFilter === 'all' ? '#64748b' : '#107ab4'}} />
@@ -1005,6 +1012,36 @@ const loadAgentes = async () => {
             </select>
             <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none" style={{
               color: fechaFilter === 'all' ? styles.text.tertiary : '#107ab4',
+              transform: 'rotate(90deg)'
+            }} />
+          </div>
+
+          {/* Reapertura */}
+          <div className="relative">
+            <RotateCcw className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none z-10" style={{color: reaperturaFilter === 'all' ? '#64748b' : '#107ab4'}} />
+            <select
+              value={reaperturaFilter}
+              onChange={(e) => setReaperturaFilter(e.target.value)}
+              className="w-full pl-10 pr-8 py-2.5 border rounded-xl focus:outline-none transition-all text-xs font-semibold appearance-none cursor-pointer"
+              style={{
+                backgroundColor: reaperturaFilter === 'all'
+                  ? styles.card.backgroundColor
+                  : (theme === 'dark' ? 'rgba(16, 122, 180, 0.15)' : '#e0f2fe'),
+                borderColor: reaperturaFilter === 'all'
+                  ? styles.card.borderColor
+                  : '#107ab4',
+                color: reaperturaFilter === 'all'
+                  ? styles.text.secondary
+                  : (theme === 'dark' ? '#93c5fd' : '#0c4a6e'),
+                boxShadow: reaperturaFilter === 'all' ? '0 1px 2px rgba(0, 0, 0, 0.05)' : '0 2px 4px rgba(16, 122, 180, 0.15)'
+              }}
+              title="Filtrar casos reaperturados"
+            >
+              <option value="all">Todos</option>
+              <option value="reaperturados">Reaperturados</option>
+            </select>
+            <ChevronRight className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none" style={{
+              color: reaperturaFilter === 'all' ? styles.text.tertiary : '#107ab4',
               transform: 'rotate(90deg)'
             }} />
           </div>
