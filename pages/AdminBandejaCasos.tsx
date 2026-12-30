@@ -5,7 +5,7 @@ import { API_CONFIG } from '../config';
 import { sapService, ClienteListado } from '../services/sapService';
 import { getUserCountry } from '../services/caseService';
 import { Case, CaseStatus, Cliente, Categoria, Agente } from '../types';
-import { Search, Plus, Filter, ChevronRight, X, Calendar, User, Clock, AlertTriangle, Timer, HelpCircle, CheckCircle2, List, Grid3x3, Download, FileSpreadsheet } from 'lucide-react';
+import { Search, Plus, Filter, ChevronRight, X, Calendar, User, Clock, AlertTriangle, Timer, HelpCircle, CheckCircle2, List, Grid3x3, Download, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import LoadingScreen from '../components/LoadingScreen';
 import LoadingLogo from '../components/LoadingLogo';
@@ -652,6 +652,27 @@ const loadAgentes = async () => {
     return date.toLocaleDateString('es-ES', { timeZone: 'America/Guatemala', day: '2-digit', month: '2-digit', year: 'numeric' });
   };
 
+  const esCasoReaperturado = (caso: Case): boolean =>
+    caso.reaperturado === true || (caso as any).reaperturado === 'true';
+
+  const renderEtiquetaReaperturado = (caso: Case) => {
+    if (!esCasoReaperturado(caso)) return null;
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md border whitespace-nowrap"
+        title="Este caso fue reaperturado"
+        style={{
+          backgroundColor: theme === 'dark' ? 'rgba(245, 158, 11, 0.15)' : '#fef3c7',
+          color: theme === 'dark' ? '#fbbf24' : '#b45309',
+          borderColor: theme === 'dark' ? 'rgba(245, 158, 11, 0.35)' : '#f59e0b'
+        }}
+      >
+        <RotateCcw className="w-3 h-3" />
+        Reaperturado
+      </span>
+    );
+  };
+
   // Badges con color (como en Admin de usuarios)
   const getStatusBadgeStyle = (status: CaseStatus): { bg: string; text: string; border: string } => {
     const dark: Record<CaseStatus, { bg: string; text: string; border: string }> = {
@@ -1055,7 +1076,7 @@ const loadAgentes = async () => {
                   backgroundColor: theme === 'dark' ? '#0f172a' : '#f8fafc',
                   animation: 'fadeInSlide 0.3s ease-out'
                 }}>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '110px', minWidth: '110px'}}>ID Caso</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '140px', minWidth: '140px'}}>ID Caso</th>
                   <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)', width: '280px', minWidth: '280px'}}>Cliente</th>
                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Empresa</th>
                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{color: styles.text.secondary, borderBottom: '1px solid rgba(148, 163, 184, 0.2)'}}>Categoría</th>
@@ -1095,10 +1116,13 @@ const loadAgentes = async () => {
                       }} 
                       onClick={() => navigate(`/app/casos/${caso.id}`)}
                     >
-                      <td className="px-4 py-3" style={{width: '110px', minWidth: '110px'}}>
-                        <span className="text-xs font-bold transition-colors" style={{color: styles.text.primary}}>
-                          {caso.ticketNumber || (caso as any).idCaso || caso.id}
-                        </span>
+                      <td className="px-4 py-3" style={{width: '140px', minWidth: '140px'}}>
+                        <div className="flex flex-col gap-1 items-start">
+                          <span className="text-xs font-bold transition-colors" style={{color: styles.text.primary}}>
+                            {caso.ticketNumber || (caso as any).idCaso || caso.id}
+                          </span>
+                          {renderEtiquetaReaperturado(caso)}
+                        </div>
                       </td>
                       <td className="px-4 py-3" style={{width: '280px', minWidth: '280px'}}>
                         <div className="flex items-center gap-2">

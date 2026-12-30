@@ -147,6 +147,8 @@ export interface Case {
   estadosFinales?: EstadoFinal[];
   // Modelos de equipos asociados al caso (categorías como Ingreso a Taller).
   modelosEquipos?: { modelo: string; cantidad: number }[];
+  // Reapertura: true si el caso fue reabierto al menos una vez.
+  reaperturado?: boolean;
   // Workflow al que pertenece el caso: "main" (default) o "mso"
   workflowType?: string;
   // FIX 2026-09-22: adjuntos vigentes del caso (viene del backend).

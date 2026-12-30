@@ -6,7 +6,7 @@ import { sapService } from '../services/sapService';
 import { getUserCountry } from '../services/caseService';
 import { Case, CaseStatus, Cliente, Categoria, Agente } from '../types';
 import { STATE_COLORS } from '../constants';
-import { Search, Plus, Filter, ChevronRight, RefreshCw, X, Grid3x3, List, User, Eye, Clock, Bell, Download, FileSpreadsheet, Paperclip } from 'lucide-react';
+import { Search, Plus, Filter, ChevronRight, RefreshCw, X, Grid3x3, List, User, Eye, Clock, Bell, Download, FileSpreadsheet, Paperclip, RotateCcw } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import LoadingScreen from '../components/LoadingScreen';
 import { getStoredFilters, getDateFiltros, getPaisFromFilters } from '../services/filterService';
@@ -298,6 +298,27 @@ const BandejaCasos: React.FC = () => {
     }
     
     return null;
+  };
+
+  const esCasoReaperturado = (caso: Case): boolean =>
+    caso.reaperturado === true || (caso as any).reaperturado === 'true';
+
+  const renderEtiquetaReaperturado = (caso: Case) => {
+    if (!esCasoReaperturado(caso)) return null;
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md border whitespace-nowrap"
+        title="Este caso fue reaperturado"
+        style={{
+          backgroundColor: theme === 'dark' ? 'rgba(245, 158, 11, 0.15)' : '#fef3c7',
+          color: theme === 'dark' ? '#fbbf24' : '#b45309',
+          borderColor: theme === 'dark' ? 'rgba(245, 158, 11, 0.35)' : '#f59e0b'
+        }}
+      >
+        <RotateCcw className="w-3 h-3" />
+        Reaperturado
+      </span>
+    );
   };
 
   // Función para obtener colores del badge de estado (como en Admin de usuarios)
@@ -1238,7 +1259,10 @@ const filteredCasos = useMemo(() => {
                     onClick={() => navigate(`/app/casos/${caso.id}`)}
                   >
                     <td className="px-4 py-3">
-                      <span className="text-xs font-bold transition-colors whitespace-nowrap" style={{color: styles.text.primary}}>{caso.ticketNumber || (caso as any).idCaso}</span>
+                      <div className="flex flex-col gap-1 items-start">
+                        <span className="text-xs font-bold transition-colors whitespace-nowrap" style={{color: styles.text.primary}}>{caso.ticketNumber || (caso as any).idCaso}</span>
+                        {renderEtiquetaReaperturado(caso)}
+                      </div>
                     </td>
                      <td className="px-4 py-3" style={{maxWidth: '320px'}}>
                        <div className="flex flex-col gap-1">
@@ -1527,9 +1551,12 @@ const filteredCasos = useMemo(() => {
                   borderColor: 'rgba(148, 163, 184, 0.2)'
                 }}>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-black" style={{color: styles.text.primary}}>
-                      #{caso.ticketNumber || (caso as any).idCaso || caso.id}
-                    </span>
+                    <div className="flex flex-col gap-1 items-start">
+                      <span className="text-xs font-black" style={{color: styles.text.primary}}>
+                        #{caso.ticketNumber || (caso as any).idCaso || caso.id}
+                      </span>
+                      {renderEtiquetaReaperturado(caso)}
+                    </div>
                     <span 
                       className="text-[10px] font-semibold uppercase tracking-wide transition-all"
                       style={{
